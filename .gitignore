@@ -35,6 +35,9 @@ yarn-error.*
 .env
 *.env
 
+# Server .env（DeepSeek API Key 只在服务端）
+server/.env
+
 # API keys / secrets —— 绝对禁止进入 Git
 *.pem
 *secret*

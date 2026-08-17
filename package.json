@@ -9,6 +9,8 @@
     "@react-navigation/bottom-tabs": "^7.4.6",
     "@react-navigation/native": "^7.1.6",
     "@react-navigation/native-stack": "^7.18.8",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
     "expo": "~57.0.14",
     "expo-camera": "~57.0.3",
     "expo-dev-client": "~57.0.13",
@@ -16,13 +18,17 @@
     "expo-image-picker": "~57.0.11",
     "expo-sqlite": "~57.0.1",
     "expo-status-bar": "~57.0.1",
+    "express": "^5.2.1",
     "react": "19.2.3",
     "react-native": "0.86.2",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-screens": "~4.26.0"
+    "react-native-screens": "~4.26.0",
+    "tsx": "^4.23.12"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/jest": "~29.5.14",
     "@types/react": "~19.2.2",
     "jest": "~29.7.0",
@@ -35,7 +41,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "server": "tsx server/src/index.ts",
+    "server:dev": "tsx watch server/src/index.ts"
   },
   "jest": {
     "preset": "jest-expo"
