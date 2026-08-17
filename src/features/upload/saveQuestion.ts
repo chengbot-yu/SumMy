@@ -1,78 +1,80 @@
 /**
  * features/upload/saveQuestion.ts —— 上传保存 Service。
  *
- * 职责：协调 Repository + imageStorage，完成「选图 → 保存」全流程。
- * UploadScreen 只调用本模块，不直接操作 Repository 或文件系统。
- *
- * 流程：
- *   1. 复制图片到 App 私有目录
- *   2. 创建 wrong_question 记录
- *   3. 创建 image_records 记录
- *   4. 返回结果（成功/失败）
- *
- * 失败时：已复制的文件需要清理（由调用方决定是否保留）。
+ * 修正后流程：1 张图片 = 1 个错题 + 1 个 image_record。
+ * 用户选择 N 张图片 → 循环创建 N 个错题。
+ * 每个错题独立显示、独立 AI 分析（Phase 5+）。
  */
 
 import type { SubjectId } from '../../core/subjects';
-import { isSubjectId } from '../../core/subjects';
+import { isSubjectId, subjectNameOf } from '../../core/subjects';
 import { getDatabase } from '../../database/db';
 import { WrongQuestionRepository } from '../../database/repositories/WrongQuestionRepository';
 import { ImageRecordRepository } from '../../database/repositories/ImageRecordRepository';
 import type { SelectedImage } from './types';
-import { copyImagesToStorage } from './imageStorage';
+import { copyImageToStorage } from './imageStorage';
 
 export interface SaveQuestionResult {
   success: boolean;
-  questionId?: string;
+  savedCount: number;
   error?: string;
 }
 
+/** 自动计数器（内存级，重启归零；未来可从 DB 读取最大序号）。 */
+const counters: Record<string, number> = {};
+
+function nextTitle(subjectId: SubjectId): string {
+  const name = subjectNameOf(subjectId);
+  counters[subjectId] = (counters[subjectId] ?? 0) + 1;
+  return `${name}错题${counters[subjectId]}`;
+}
+
 /**
- * 保存错题（含图片）到本地数据库。
- *
- * @param subjectId 科目 ID（必须是六科之一）
- * @param images 选择的图片列表
- * @returns 保存结果
+ * 批量保存错题：N 张图片 → N 个错题。
+ * @returns 保存结果（savedCount = 实际保存数量）
  */
-export async function saveQuestion(
+export async function saveQuestions(
   subjectId: SubjectId,
   images: SelectedImage[],
 ): Promise<SaveQuestionResult> {
-  // 1. 校验输入
   if (!isSubjectId(subjectId)) {
-    return { success: false, error: `非法科目: ${subjectId}` };
+    return { success: false, savedCount: 0, error: `非法科目: ${subjectId}` };
   }
   if (images.length === 0) {
-    return { success: false, error: '请至少选择一张图片' };
+    return { success: false, savedCount: 0, error: '请至少选择一张图片' };
   }
 
   try {
-    // 2. 获取数据库实例
     const db = await getDatabase();
     const wqRepo = new WrongQuestionRepository(db);
     const irRepo = new ImageRecordRepository(db);
 
-    // 3. 复制图片到 App 私有目录
-    const sourceUris = images.map((img) => img.uri);
-    const relativePaths = await copyImagesToStorage(sourceUris);
+    let savedCount = 0;
+    for (const img of images) {
+      // 复制图片到 App 私有目录
+      const relativePath = await copyImageToStorage(img.uri);
 
-    // 4. 创建 wrong_question（所有图片属于同一个 question）
-    const question = await wqRepo.create({ subjectId });
+      // 创建错题（1 图 = 1 题）
+      const question = await wqRepo.create({
+        subjectId,
+        title: nextTitle(subjectId),
+      });
 
-    // 5. 创建 image_records（按顺序）
-    for (let i = 0; i < relativePaths.length; i++) {
+      // 创建图片记录
       await irRepo.create({
         questionId: question.id,
-        filePath: relativePaths[i],
-        originalUri: images[i].uri,
-        source: images[i].source,
-        sortOrder: i,
+        filePath: relativePath,
+        originalUri: img.uri,
+        source: img.source,
+        sortOrder: 0,
       });
+
+      savedCount++;
     }
 
-    return { success: true, questionId: question.id };
+    return { success: true, savedCount };
   } catch (e) {
     const msg = e instanceof Error ? e.message : '保存失败';
-    return { success: false, error: msg };
+    return { success: false, savedCount: 0, error: msg };
   }
 }

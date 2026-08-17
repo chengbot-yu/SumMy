@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useRoute, useFocusEffect, type RouteProp } from '@react-navigation/native';
+import { Paths } from 'expo-file-system';
 import { COLORS, SPACING } from '../theme/colors';
 import { subjectNameOf, type SubjectId } from '../core/subjects';
 import { getDatabase } from '../database/db';
 import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 import { ImageRecordRepository } from '../database/repositories/ImageRecordRepository';
-import { Paths } from 'expo-file-system';
+import { useCallback } from 'react';
 
 type MistakeStackParamList = {
   SubjectList: undefined;
@@ -19,9 +20,10 @@ type RouteParams = RouteProp<MistakeStackParamList, 'MistakeDetail'>;
 
 interface DetailData {
   subjectId: SubjectId;
+  title: string;
   status: string;
   createdAt: string;
-  imagePaths: string[];
+  imageUris: string[];
 }
 
 export default function MistakeDetailScreen() {
@@ -31,32 +33,37 @@ export default function MistakeDetailScreen() {
   const [data, setData] = useState<DetailData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const db = await getDatabase();
-        const wqRepo = new WrongQuestionRepository(db);
-        const irRepo = new ImageRecordRepository(db);
+  const loadData = useCallback(async () => {
+    try {
+      const db = await getDatabase();
+      const wqRepo = new WrongQuestionRepository(db);
+      const irRepo = new ImageRecordRepository(db);
 
-        const question = await wqRepo.getById(questionId);
-        if (!question) return;
+      const question = await wqRepo.getById(questionId);
+      if (!question) return;
 
-        const images = await irRepo.listByQuestion(questionId);
-        const paths = images.map((img) => `${Paths.document.uri}${img.filePath}`);
+      const images = await irRepo.listByQuestion(questionId);
+      const uris = images.map((img) => `${Paths.document.uri}${img.filePath}`);
 
-        setData({
-          subjectId: question.subjectId,
-          status: question.status,
-          createdAt: question.createdAt,
-          imagePaths: paths,
-        });
-      } catch {
-        // 静默
-      } finally {
-        setLoading(false);
-      }
-    })();
+      setData({
+        subjectId: question.subjectId,
+        title: question.title,
+        status: question.status,
+        createdAt: question.createdAt,
+        imageUris: uris,
+      });
+    } catch {
+      // 静默
+    } finally {
+      setLoading(false);
+    }
   }, [questionId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   if (loading) {
     return (
@@ -77,7 +84,7 @@ export default function MistakeDetailScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>错题详情</Text>
+        <Text style={styles.title}>{data.title}</Text>
 
         <View style={styles.field}>
           <Text style={styles.label}>科目</Text>
@@ -94,16 +101,16 @@ export default function MistakeDetailScreen() {
           <Text style={styles.value}>{new Date(data.createdAt).toLocaleString()}</Text>
         </View>
 
-        <View style={styles.field}>
-          <Text style={styles.label}>图片（{data.imagePaths.length} 张）</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imageScroll}>
-            {data.imagePaths.map((path, i) => (
-              <View key={i} style={styles.imagePlaceholder}>
-                <Text style={styles.imagePlaceholderText}>图片 {i + 1}</Text>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
+        {data.imageUris.length > 0 && (
+          <View style={styles.field}>
+            <Text style={styles.label}>图片（{data.imageUris.length} 张）</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imageScroll}>
+              {data.imageUris.map((uri, i) => (
+                <Image key={i} source={{ uri }} style={styles.image} resizeMode="cover" />
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         <Text style={styles.hint}>
           AI 分析、知识点、错因等功能将在后续版本接入。
@@ -122,10 +129,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '600', color: COLORS.textSecondary },
   value: { fontSize: 16, color: COLORS.text },
   imageScroll: { flexGrow: 0 },
-  imagePlaceholder: {
-    width: 120, height: 120, borderRadius: 8, backgroundColor: COLORS.border,
-    alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm,
+  image: {
+    width: 150, height: 150, borderRadius: 8, backgroundColor: COLORS.border,
+    marginRight: SPACING.sm,
   },
-  imagePlaceholderText: { fontSize: 12, color: COLORS.textSecondary },
   hint: { fontSize: 13, color: COLORS.textSecondary, fontStyle: 'italic', marginTop: SPACING.md },
 });

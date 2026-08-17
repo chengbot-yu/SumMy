@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, SPACING } from '../theme/colors';
 import { SUBJECTS, type SubjectId } from '../core/subjects';
@@ -14,25 +15,26 @@ type MistakeStackParamList = {
   MistakeDetail: { questionId: string };
 };
 
-/** 错题 —— Phase 3：六科分类 + 实际数量 + 点击导航。 */
 export default function MistakesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MistakeStackParamList>>();
   const [counts, setCounts] = useState<Record<string, number>>({});
 
-  const loadCounts = useCallback(async () => {
-    try {
-      const db = await getDatabase();
-      const repo = new WrongQuestionRepository(db);
-      const c = await repo.getSubjectCounts();
-      setCounts(c);
-    } catch {
-      // 静默失败，显示 0
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCounts();
-  }, [loadCounts]);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        try {
+          const db = await getDatabase();
+          const repo = new WrongQuestionRepository(db);
+          const c = await repo.getSubjectCounts();
+          if (!cancelled) setCounts(c);
+        } catch {
+          // 静默
+        }
+      })();
+      return () => { cancelled = true; };
+    }, []),
+  );
 
   const handleSubjectPress = useCallback(
     (subjectId: SubjectId) => {

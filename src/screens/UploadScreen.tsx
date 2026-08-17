@@ -16,7 +16,7 @@ import { SUBJECTS, type SubjectId } from '../core/subjects';
 import type { SelectedImage } from '../features/upload/types';
 import { appendImages, removeImageByUri, clearImages } from '../features/upload/imageSelection';
 import { takePhoto, pickFromLibrary, type PickResult } from '../features/upload/picker';
-import { saveQuestion } from '../features/upload/saveQuestion';
+import { saveQuestions } from '../features/upload/saveQuestion';
 
 const PERMISSION_DENIED_MSG = '需要相册权限才能选择错题图片，请在系统设置中开启「照片」权限。';
 const CAMERA_PERM_DENIED_MSG = '需要相机权限才能拍摄错题，请在系统设置中开启「相机」权限。';
@@ -105,13 +105,12 @@ export default function UploadScreen() {
 
     setBusy(true);
     try {
-      const result = await saveQuestion(selectedSubject, images);
+      const result = await saveQuestions(selectedSubject, images);
       if (result.success) {
-        Alert.alert('保存成功', `已保存 ${images.length} 张图片到${SUBJECTS.find((s) => s.id === selectedSubject)?.name ?? ''}。`);
+        Alert.alert('保存成功', `已保存 ${result.savedCount} 道错题到${SUBJECTS.find((s) => s.id === selectedSubject)?.name ?? ''}。`);
         setImages(clearImages());
         setSelectedSubject(null);
       } else {
-        // 失败时保留用户选择，允许重试
         Alert.alert('保存失败', result.error ?? '请重试');
       }
     } catch {
