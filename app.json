@@ -23,7 +23,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["CAMERA", "READ_MEDIA_IMAGES"]
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,7 +45,8 @@
           "photosPermission": "允许「AI错题本」访问相册，用于选择错题图片（支持多选）。"
         }
       ],
-      "expo-dev-client"
+      "expo-dev-client",
+      "expo-sqlite"
     ],
     "extra": {
       "eas": {
