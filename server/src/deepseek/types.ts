@@ -2,7 +2,6 @@
  * server/src/deepseek/types.ts —— DeepSeek API 类型定义。
  *
  * 只定义本阶段需要的最小类型集。
- * 不引入 DeepSeek SDK，手动定义接口。
  */
 
 /** DeepSeek 聊天消息。 */
