@@ -8,6 +8,7 @@
  */
 
 import { File, Directory, Paths } from 'expo-file-system';
+import { generateUUID } from '../../core/uuid';
 
 const IMAGES_SUBDIR = 'images';
 
@@ -39,7 +40,7 @@ function inferExtension(uri: string): string {
  */
 export async function copyImageToStorage(sourceUri: string): Promise<string> {
   const imagesDir = ensureImagesDir();
-  const fileName = `${crypto.randomUUID()}${inferExtension(sourceUri)}`;
+  const fileName = `${generateUUID()}${inferExtension(sourceUri)}`;
   const destFile = new File(imagesDir, fileName);
 
   const sourceFile = new File(sourceUri);

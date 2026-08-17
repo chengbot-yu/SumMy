@@ -8,6 +8,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { SubjectId } from '../../core/subjects';
 import { isSubjectId } from '../../core/subjects';
+import { generateUUID } from '../../core/uuid';
 import type { WrongQuestionRow } from '../types';
 
 export interface CreateWrongQuestionInput {
@@ -48,7 +49,7 @@ export class WrongQuestionRepository {
       throw new Error(`[WrongQuestionRepo] 非法科目: ${input.subjectId}`);
     }
 
-    const id = crypto.randomUUID();
+    const id = generateUUID();
     const now = new Date().toISOString();
 
     await this.db.runAsync(

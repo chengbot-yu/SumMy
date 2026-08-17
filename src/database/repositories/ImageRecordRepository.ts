@@ -11,6 +11,7 @@
 import { File, Directory, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ImageRecordRow } from '../types';
+import { generateUUID } from '../../core/uuid';
 
 const IMAGES_SUBDIR = 'images';
 
@@ -57,7 +58,7 @@ export class ImageRecordRepository {
 
   /** 创建图片记录。 */
   async create(input: CreateImageRecordInput): Promise<ImageRecord> {
-    const id = crypto.randomUUID();
+    const id = generateUUID();
     const now = new Date().toISOString();
 
     await this.db.runAsync(
