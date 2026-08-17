@@ -52,3 +52,12 @@ credentials.json
 # generated native folders
 /ios
 /android
+
+# 构建产物
+*.apk
+*.aab
+*.ipa
+
+# EAS Build 临时文件
+.eas/
+expo-env.d.ts
