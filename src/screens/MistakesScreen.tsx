@@ -1,21 +1,60 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, SPACING } from '../theme/colors';
-import { SUBJECTS } from '../core/subjects';
+import { SUBJECTS, type SubjectId } from '../core/subjects';
+import { getDatabase } from '../database/db';
+import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 
-/** 错题 —— Phase 1 占位：六科分类导航（数据/搜索在 Phase 3/7 接入）。 */
+type MistakeStackParamList = {
+  SubjectList: undefined;
+  SubjectMistakes: { subjectId: SubjectId };
+  MistakeDetail: { questionId: string };
+};
+
+/** 错题 —— Phase 3：六科分类 + 实际数量 + 点击导航。 */
 export default function MistakesScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<MistakeStackParamList>>();
+  const [counts, setCounts] = useState<Record<string, number>>({});
+
+  const loadCounts = useCallback(async () => {
+    try {
+      const db = await getDatabase();
+      const repo = new WrongQuestionRepository(db);
+      const c = await repo.getSubjectCounts();
+      setCounts(c);
+    } catch {
+      // 静默失败，显示 0
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCounts();
+  }, [loadCounts]);
+
+  const handleSubjectPress = useCallback(
+    (subjectId: SubjectId) => {
+      navigation.navigate('SubjectMistakes', { subjectId });
+    },
+    [navigation],
+  );
+
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>错题</Text>
         <View style={styles.cards}>
           {SUBJECTS.map((s) => (
-            <View key={s.id} style={styles.card}>
+            <Pressable
+              key={s.id}
+              style={styles.card}
+              onPress={() => handleSubjectPress(s.id)}
+            >
               <Text style={styles.cardText}>{s.name}</Text>
-              <Text style={styles.cardHint}>0 题</Text>
-            </View>
+              <Text style={styles.cardCount}>{counts[s.id] ?? 0} 题</Text>
+            </Pressable>
           ))}
         </View>
         <Text style={styles.subtitle}>
@@ -33,12 +72,9 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12, color: COLORS.textSecondary },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: SPACING.md,
-    width: '48%',
-    minWidth: 150,
+    backgroundColor: COLORS.surface, borderRadius: 14, padding: SPACING.md,
+    width: '48%', minWidth: 150,
   },
   cardText: { fontSize: 16, fontWeight: '600', color: COLORS.text },
-  cardHint: { fontSize: 12, color: COLORS.textSecondary, marginTop: SPACING.xs },
+  cardCount: { fontSize: 14, color: COLORS.primary, marginTop: SPACING.xs, fontWeight: '500' },
 });

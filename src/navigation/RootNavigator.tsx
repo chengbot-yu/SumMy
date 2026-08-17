@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/colors';
 
 import HomeScreen from '../screens/HomeScreen';
-import MistakesScreen from '../screens/MistakesScreen';
+import MistakeStack from './MistakeStack';
 import UploadScreen from '../screens/UploadScreen';
 import ExamsScreen from '../screens/ExamsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -52,7 +52,7 @@ export default function Navigation() {
           })}
         >
           <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: '首页' }} />
-          <Tab.Screen name="Mistakes" component={MistakesScreen} options={{ tabBarLabel: '错题' }} />
+          <Tab.Screen name="Mistakes" component={MistakeStack} options={{ tabBarLabel: '错题' }} />
           <Tab.Screen name="Upload" component={UploadScreen} options={{ tabBarLabel: '上传' }} />
           <Tab.Screen name="Exams" component={ExamsScreen} options={{ tabBarLabel: '试卷' }} />
           <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: '我的' }} />
