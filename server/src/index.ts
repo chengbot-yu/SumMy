@@ -11,7 +11,7 @@ import cors from 'cors';
 import aiRoutes from './routes/ai';
 
 // 加载环境变量（必须在其他导入之前）
-dotenv.config();
+dotenv.config({ path: './server/.env' });
 
 const PORT = parseInt(process.env.PORT ?? '3001', 10);
 const HOST = '0.0.0.0';

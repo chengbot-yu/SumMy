@@ -1,27 +1,55 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SPACING } from '../theme/colors';
 import { APP_NAME, APP_VERSION, DB_VERSION } from '../core/version';
+import { testAiConnection } from '../api/ai';
 
-/** 我的 —— Phase 1：设置入口占位 + 版本号展示。 */
+/** 我的 —— Phase 1：设置入口占位 + 版本号展示 + Phase 4 AI 测试入口。 */
 export default function ProfileScreen() {
+  const [testing, setTesting] = useState(false);
+
+  const handleApiTest = async () => {
+    if (testing) return;
+    setTesting(true);
+    try {
+      const result = await testAiConnection('请返回一个简短的测试结果');
+      if (result.success) {
+        Alert.alert(
+          'AI 连接测试成功',
+          `模型：${result.data?.model ?? 'unknown'}\n\n${result.data?.content ?? '无内容'}`,
+        );
+      } else {
+        Alert.alert('AI 连接测试失败', result.error?.message ?? '未知错误');
+      }
+    } catch {
+      Alert.alert('AI 连接测试失败', '网络连接异常');
+    } finally {
+      setTesting(false);
+    }
+  };
+
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>我的</Text>
 
         <View style={styles.group}>
-          {[
-            'API设置（Phase 4）',
-            '数据管理（Phase 3+）',
-            '数据备份（Phase 3+）',
-            '隐私',
-          ].map((item) => (
-            <View key={item} style={styles.row}>
-              <Text style={styles.rowText}>{item}</Text>
-            </View>
-          ))}
+          <Pressable style={styles.row} onPress={handleApiTest} disabled={testing}>
+            <Text style={styles.rowText}>
+              {testing ? '测试中...' : 'API设置（Phase 4）'}
+            </Text>
+            <Text style={styles.rowHint}>→</Text>
+          </Pressable>
+          <View style={styles.row}>
+            <Text style={styles.rowText}>数据管理（Phase 3+）</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.rowText}>数据备份（Phase 3+）</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.rowText}>隐私</Text>
+          </View>
         </View>
 
         <View style={styles.group}>
@@ -62,4 +90,5 @@ const styles = StyleSheet.create({
   },
   rowText: { fontSize: 15, color: COLORS.text },
   rowValue: { fontSize: 15, color: COLORS.textSecondary },
+  rowHint: { fontSize: 15, color: COLORS.textSecondary },
 });
