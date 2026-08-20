@@ -172,7 +172,10 @@ router.post('/ai/analyze', async (req: Request, res: Response) => {
           needsHumanReview: consensus.needsHumanReview,
           providers: consensus.providers.map((p) => p.provider),
         },
-        analysisWarnings: inputValidation.warnings,
+        analysisWarnings: [
+          ...inputValidation.warnings,
+          ...(analysisResult.warnings ?? []),
+        ],
       },
     });
   } catch (err: unknown) {

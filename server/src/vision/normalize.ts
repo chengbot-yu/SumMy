@@ -88,6 +88,71 @@ export function parseNumberedAnswers(text: string | null | undefined): VisionStu
   return result;
 }
 
+/** 圈号数字 → 题号（支持 ①-⑳）。 */
+const CIRCLED_NUMBER_MAP: Record<string, number> = {
+  '①': 1, '②': 2, '③': 3, '④': 4, '⑤': 5,
+  '⑥': 6, '⑦': 7, '⑧': 8, '⑨': 9, '⑩': 10,
+  '⑪': 11, '⑫': 12, '⑬': 13, '⑭': 14, '⑮': 15,
+  '⑯': 16, '⑰': 17, '⑱': 18, '⑲': 19, '⑳': 20,
+};
+
+/** 解析圈号编号答案，如 "①A②B③C"。 */
+export function parseCircledAnswers(text: string | null | undefined): VisionStudentAnswer[] {
+  if (!text) return [];
+
+  const re = /([①-⑳])\s*([A-Ha-h])\b/g;
+  const result: VisionStudentAnswer[] = [];
+  const seen = new Set<number>();
+
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const questionNo = CIRCLED_NUMBER_MAP[match[1]];
+    const answer = match[2].toUpperCase();
+    if (questionNo !== undefined && !seen.has(questionNo)) {
+      seen.add(questionNo);
+      result.push({ questionNo, answer });
+    }
+  }
+
+  result.sort((a, b) => a.questionNo - b.questionNo);
+  return result;
+}
+
+/** 解析无题号的连续字母答案列表，如 "A B C D" 或 "A\nB\nC"。少于 2 项视为单题答案，不拆分。 */
+export function parseBareLetterAnswers(text: string | null | undefined): VisionStudentAnswer[] {
+  if (!text) return [];
+
+  const tokens = text.trim().split(/[\s,，、;；]+/).filter(Boolean);
+  if (tokens.length < 2) return [];
+
+  const answers = tokens
+    .map((token) => token.trim().toUpperCase())
+    .filter((token) => /^[A-H]$/.test(token));
+  if (answers.length < 2) return [];
+
+  return answers.map((answer, index) => ({
+    questionNo: index + 1,
+    answer,
+  }));
+}
+
+/**
+ * 统一答案拆分函数：
+ * 支持 "1.A 2.B 3.C"、"1.A\\n2.B\\n3.C"、"①A②B③C"、"A B C D"。
+ * 输出统一结构 VisionStudentAnswer[]；单题答案或无法识别时返回空数组。
+ */
+export function parseStudentAnswerString(text: string | null | undefined): VisionStudentAnswer[] {
+  if (!text) return [];
+
+  const numbered = parseNumberedAnswers(text);
+  if (numbered.length > 0) return numbered;
+
+  const circled = parseCircledAnswers(text);
+  if (circled.length > 0) return circled;
+
+  return parseBareLetterAnswers(text);
+}
+
 /**
  * Phase 9：从学生手写过程（studentWork）中尽力提取最终答案。
  * 规则（按优先级）：
@@ -138,7 +203,15 @@ export function normalizeVisionOutput(vo: VisionOutput): VisionOutput {
 
   // 优先级 2：studentWork 解析
   if ((!studentAnswers || studentAnswers.length === 0) && vo.studentWork) {
-    const parsed = parseNumberedAnswers(vo.studentWork);
+    const parsed = parseStudentAnswerString(vo.studentWork);
+    if (parsed.length > 0) {
+      studentAnswers = parsed;
+    }
+  }
+
+  // 优先级 2b：studentAnswer 本身是编号答案字符串（如 "1.A 2.B 3.C"、"①A②B③C"、"A B C D"）
+  if ((!studentAnswers || studentAnswers.length === 0) && vo.studentAnswer) {
+    const parsed = parseStudentAnswerString(vo.studentAnswer);
     if (parsed.length > 0) {
       studentAnswers = parsed;
     }

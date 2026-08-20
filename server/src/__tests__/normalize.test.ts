@@ -10,6 +10,7 @@
 
 import {
   parseNumberedAnswers,
+  parseStudentAnswerString,
   normalizeVisionOutput,
   isEmptyQuestionStems,
   isInvalidQuestionText,
@@ -95,6 +96,60 @@ describe('parseNumberedAnswers —— 编号答案解析', () => {
     expect(parseNumberedAnswers('')).toEqual([]);
     expect(parseNumberedAnswers('这是解题过程，没有编号答案')).toEqual([]);
   });
+
+describe('parseStudentAnswerString —— 统一答案拆分（Phase 9.6）', () => {
+  test('A: 空格分隔 "1.A 2.B 3.C" → 编号答案数组', () => {
+    expect(parseStudentAnswerString('1.A 2.B 3.C')).toEqual([
+      { questionNo: 1, answer: 'A' },
+      { questionNo: 2, answer: 'B' },
+      { questionNo: 3, answer: 'C' },
+    ]);
+  });
+
+  test('B: 换行分隔 "1.A\\n2.B\\n3.C" → 编号答案数组', () => {
+    expect(parseStudentAnswerString('1.A\n2.B\n3.C')).toEqual([
+      { questionNo: 1, answer: 'A' },
+      { questionNo: 2, answer: 'B' },
+      { questionNo: 3, answer: 'C' },
+    ]);
+  });
+
+  test('C: 圈号 "①A②B③C" → 编号答案数组', () => {
+    expect(parseStudentAnswerString('①A②B③C')).toEqual([
+      { questionNo: 1, answer: 'A' },
+      { questionNo: 2, answer: 'B' },
+      { questionNo: 3, answer: 'C' },
+    ]);
+  });
+
+  test('D: 无编号字母列表 "A B C D" → 从 1 开始编号', () => {
+    expect(parseStudentAnswerString('A B C D')).toEqual([
+      { questionNo: 1, answer: 'A' },
+      { questionNo: 2, answer: 'B' },
+      { questionNo: 3, answer: 'C' },
+      { questionNo: 4, answer: 'D' },
+    ]);
+  });
+
+  test('真实场景："B D B D A C A B B B" → 10 个编号答案', () => {
+    const result = parseStudentAnswerString('B D B D A C A B B B');
+    expect(result).toHaveLength(10);
+    expect(result[0]).toEqual({ questionNo: 1, answer: 'B' });
+    expect(result[9]).toEqual({ questionNo: 10, answer: 'B' });
+  });
+
+  test('单题答案 "A" 不拆分为多题列表', () => {
+    expect(parseStudentAnswerString('A')).toEqual([]);
+  });
+
+  test('空文本/无有效答案 → 空数组', () => {
+    expect(parseStudentAnswerString(null)).toEqual([]);
+    expect(parseStudentAnswerString(undefined)).toEqual([]);
+    expect(parseStudentAnswerString('')).toEqual([]);
+    expect(parseStudentAnswerString('这是解题过程，没有编号答案')).toEqual([]);
+  });
+});
+
 });
 
 describe('normalizeVisionOutput —— 答案优先级与兜底', () => {
@@ -175,6 +230,38 @@ describe('normalizeVisionOutput —— 答案优先级与兜底', () => {
     ]);
     expect(result.studentAnswer).toBeNull();
   });
+
+  test('Phase 9.6：studentAnswers 为空且 studentAnswer 为编号答案字符串 → 拆分为 studentAnswers', () => {
+    const vo = makeVisionOutput({
+      studentAnswers: undefined,
+      studentWork: null,
+      studentAnswer: 'B D B D A C A B B B',
+      answerSource: 'printed_choice',
+    });
+    const result = normalizeVisionOutput(vo);
+    expect(result.studentAnswers).toHaveLength(10);
+    expect(result.studentAnswers?.[0]).toEqual({ questionNo: 1, answer: 'B' });
+    expect(result.studentAnswers?.[9]).toEqual({ questionNo: 10, answer: 'B' });
+    // 多题列表存在时，顶层 studentAnswer 不再作为单题答案保留
+    expect(result.studentAnswer).toBeNull();
+  });
+
+  test('Phase 9.6：studentAnswer 为 "1.A 2.B 3.C" → 拆分为编号答案数组', () => {
+    const vo = makeVisionOutput({
+      studentAnswers: undefined,
+      studentWork: null,
+      studentAnswer: '1.A 2.B 3.C',
+      answerSource: 'printed_choice',
+    });
+    const result = normalizeVisionOutput(vo);
+    expect(result.studentAnswers).toEqual([
+      { questionNo: 1, answer: 'A' },
+      { questionNo: 2, answer: 'B' },
+      { questionNo: 3, answer: 'C' },
+    ]);
+    expect(result.studentAnswer).toBeNull();
+  });
+
 
   test('不修改入参（纯函数）', () => {
     const vo = makeVisionOutput({

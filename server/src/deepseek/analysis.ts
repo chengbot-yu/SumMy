@@ -16,6 +16,26 @@ export interface StructuredKnowledgePoint {
   confidence?: number;    // 0-1
 }
 
+/** errorReason 安全长度上限（保留原限制，防止无限增长）。 */
+export const ERROR_REASON_MAX_LENGTH = 500;
+
+/** 截断标记，用于保留前后有效信息。 */
+export const ERROR_REASON_TRUNCATE_MARKER = '…[已截断]…';
+
+/**
+ * 安全截断 errorReason：
+ * 超过上限时保留开头主体 + 结尾关键信息，中间用标记连接。
+ * 返回的字符串长度不超过 ERROR_REASON_MAX_LENGTH。
+ */
+export function truncateErrorReason(reason: string): string {
+  if (reason.length <= ERROR_REASON_MAX_LENGTH) return reason;
+
+  const marker = ERROR_REASON_TRUNCATE_MARKER;
+  const tailLength = Math.min(120, Math.floor((ERROR_REASON_MAX_LENGTH - marker.length) / 3));
+  const headLength = ERROR_REASON_MAX_LENGTH - marker.length - tailLength;
+  return `${reason.slice(0, headLength)}${marker}${reason.slice(-tailLength)}`;
+}
+
 /** DeepSeek 结构化分析输出。 */
 export interface AnalysisOutput {
   /** 旧字段（保留，兼容历史数据）：知识点名称数组。 */
@@ -90,6 +110,8 @@ export interface AnalyzeResult {
   output: AnalysisOutput;
   model: string;
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  /** Phase 9.6：校验过程中的非阻断警告（如 errorReason 超长已截断）。 */
+  warnings?: string[];
 }
 
 /** 构建分析 Prompt。 */
@@ -185,7 +207,7 @@ function debugRawDeepSeekOutput(content: string): void {
 }
 
 /** 校验 JSON 响应（统一流程：extractJsonFromText → JSON.parse → 字段校验）。 */
-export function validateAnalysisJson(content: string): { valid: true; output: AnalysisOutput } | { valid: false; error: string } {
+export function validateAnalysisJson(content: string): { valid: true; output: AnalysisOutput; warnings?: string[] } | { valid: false; error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(extractJsonFromText(content));
@@ -198,6 +220,7 @@ export function validateAnalysisJson(content: string): { valid: true; output: An
   }
 
   const obj = parsed as Record<string, unknown>;
+  const warnings: string[] = [];
 
   // knowledgePoints
   if (!Array.isArray(obj.knowledgePoints)) {
@@ -210,12 +233,17 @@ export function validateAnalysisJson(content: string): { valid: true; output: An
     return { valid: false, error: 'knowledgePoints 中存在非字符串项' };
   }
 
-  // errorReason
+  // errorReason（Phase 9.6：超长不再使整题失败，改为安全截断 + warning）
   if (typeof obj.errorReason !== 'string' || obj.errorReason.length === 0) {
     return { valid: false, error: '缺少 errorReason 或为空' };
   }
-  if (obj.errorReason.length > 500) {
-    return { valid: false, error: 'errorReason 超过 500 字符' };
+  let errorReason = obj.errorReason;
+  if (errorReason.length > ERROR_REASON_MAX_LENGTH) {
+    const originalLength = errorReason.length;
+    errorReason = truncateErrorReason(errorReason);
+    const warning = `errorReason 超过 ${ERROR_REASON_MAX_LENGTH} 字符（原长度 ${originalLength}），已安全截断`;
+    warnings.push(warning);
+    console.warn(`[ANALYSIS_VALIDATION] ${warning}`);
   }
 
   // difficulty
@@ -341,7 +369,7 @@ export function validateAnalysisJson(content: string): { valid: true; output: An
     valid: true,
     output: {
       knowledgePoints: obj.knowledgePoints as string[],
-      errorReason: obj.errorReason as string,
+      errorReason,
       difficulty: obj.difficulty as number,
       analysis: obj.analysis as string,
       ...(structuredKnowledgePoints !== undefined ? { structuredKnowledgePoints } : {}),
@@ -356,6 +384,7 @@ export function validateAnalysisJson(content: string): { valid: true; output: An
       ...(nextTraining !== undefined ? { nextTraining } : {}),
       ...(errorEvidence !== undefined ? { errorEvidence } : {}),
     },
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }
 
@@ -383,6 +412,9 @@ export async function analyzeQuestion(
     output: validation.output,
     model: response.model,
     usage: response.usage,
+    ...(validation.warnings !== undefined && validation.warnings.length > 0
+      ? { warnings: validation.warnings }
+      : {}),
   };
 }
 
@@ -608,6 +640,9 @@ export async function analyzeFromVisionOutput(
     output: validation.output,
     model: response.model,
     usage: response.usage,
+    ...(validation.warnings !== undefined && validation.warnings.length > 0
+      ? { warnings: validation.warnings }
+      : {}),
   };
   setCachedAnalysis(cacheKey, result);
   return result;

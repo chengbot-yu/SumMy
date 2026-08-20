@@ -8,7 +8,12 @@
  *   边界：新字段格式非法 → 按字段分别报错 / 缺失不失败
  */
 
-import { validateAnalysisJson } from '../deepseek/analysis';
+import {
+  validateAnalysisJson,
+  truncateErrorReason,
+  ERROR_REASON_MAX_LENGTH,
+  ERROR_REASON_TRUNCATE_MARKER,
+} from '../deepseek/analysis';
 
 const OLD_FORMAT = JSON.stringify({
   knowledgePoints: ['助词'],
@@ -257,6 +262,53 @@ describe('validateAnalysisJson —— Phase 6.2 subject / questionType', () => {
     const result = validateAnalysisJson(JSON.stringify({ ...base, questionType: ['x'] }));
     expect(result.valid).toBe(false);
     if (!result.valid) expect(result.error).toContain('questionType');
+  });
+});
+
+
+describe('validateAnalysisJson —— errorReason 超长自动截断（Phase 9.6）', () => {
+  const base = {
+    knowledgePoints: ['知识点'],
+    difficulty: 0.5,
+    analysis: '解析内容',
+  };
+
+  test('errorReason 恰好等于 500 字符 → 不截断、不警告、正常通过', () => {
+    const errorReason = '错'.repeat(ERROR_REASON_MAX_LENGTH);
+    const result = validateAnalysisJson(JSON.stringify({ ...base, errorReason }));
+    expect(result.valid).toBe(true);
+    if (result.valid) {
+      expect(result.output.errorReason).toBe(errorReason);
+      expect(result.warnings).toBeUndefined();
+    }
+  });
+
+  test('errorReason 超过 500 字符 → 不再失败，自动截断且保留前后有效信息', () => {
+    const errorReason = '开头信息' + '长'.repeat(600) + '结尾关键信息';
+    const result = validateAnalysisJson(JSON.stringify({ ...base, errorReason }));
+    expect(result.valid).toBe(true);
+    if (result.valid) {
+      expect(result.output.errorReason.length).toBeLessThanOrEqual(ERROR_REASON_MAX_LENGTH);
+      expect(result.output.errorReason).toContain('开头信息');
+      expect(result.output.errorReason).toContain('结尾关键信息');
+      expect(result.output.errorReason).toContain(ERROR_REASON_TRUNCATE_MARKER);
+      expect(result.warnings).toBeDefined();
+      expect(result.warnings?.[0]).toContain('errorReason');
+    }
+  });
+
+  test('truncateErrorReason 直接截断：长度安全且包含首尾', () => {
+    const long = 'HEAD-' + 'x'.repeat(1000) + '-TAIL';
+    const truncated = truncateErrorReason(long);
+    expect(truncated.length).toBeLessThanOrEqual(ERROR_REASON_MAX_LENGTH);
+    expect(truncated.startsWith('HEAD-')).toBe(true);
+    expect(truncated.endsWith('-TAIL')).toBe(true);
+    expect(truncated).toContain(ERROR_REASON_TRUNCATE_MARKER);
+  });
+
+  test('短文本 truncateErrorReason 原样返回', () => {
+    const short = '错误原因';
+    expect(truncateErrorReason(short)).toBe(short);
   });
 });
 

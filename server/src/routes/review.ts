@@ -69,7 +69,10 @@ router.post('/ai/analyze/review', async (req: Request, res: Response) => {
         analysisResult: analysisResult.output,
         analysisModel: analysisResult.model,
         usage: analysisResult.usage,
-        analysisWarnings: inputValidation.warnings,
+        analysisWarnings: [
+          ...inputValidation.warnings,
+          ...(analysisResult.warnings ?? []),
+        ],
       },
     });
   } catch (err: unknown) {
