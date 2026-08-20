@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0",
+  "targetCaseCount": 20,
+  "currentCaseCount": 4,
+  "description": "Phase 9.8.1 Golden Dataset 扩展规划。当前仅记录目标覆盖矩阵与缺失项；未获得真实脱敏图片前不生成假 case。",
+  "coverage": [
+    { "subject": "math", "type": "choice", "status": "covered", "caseId": "math-choice-choice-test" },
+    { "subject": "math", "type": "fill_blank", "status": "missing" },
+    { "subject": "math", "type": "subjective", "status": "covered", "caseId": "math-proof-a4dc49" },
+    { "subject": "japanese", "type": "reading", "status": "covered", "caseId": "japanese-cloze-a3d19e62" },
+    { "subject": "japanese", "type": "choice", "status": "missing" },
+    { "subject": "japanese", "type": "answer_list", "status": "covered", "caseId": "japanese-cloze-japanese-question-01" },
+    { "subject": "japanese", "type": "handwriting", "status": "missing" },
+    { "subject": "chinese", "type": "reading", "status": "missing" },
+    { "subject": "chinese", "type": "classical", "status": "missing" },
+    { "subject": "english", "type": "reading", "status": "missing" },
+    { "subject": "english", "type": "choice", "status": "missing" }
+  ],
+  "gaps": [
+    "math/fill_blank",
+    "japanese/choice",
+    "japanese/handwriting",
+    "chinese/reading",
+    "chinese/classical",
+    "english/reading",
+    "english/choice"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "__instructions__": [
+    "复制本文件到 dataset.json 的 cases 数组中使用，不要直接修改本模板。",
+    "所有必填字段必须填写：id、imagePath、subject、questionType、expectsQuestionText、expectsAnswer。",
+    "imagePath 必须是相对项目根目录的真实图片路径。",
+    "subject 必须是合法科目，例如 math / japanese / chinese / english。",
+    "questionType 必须是合法题型，例如 choice / fill_blank / proof / cloze / reading。",
+    "questionCount 为可选字段，若填写必须是正整数。",
+    "不要伪造图片；新增真实图片前请确认图片已脱敏且放入 test-assets/vision/。"
+  ],
+  "example": {
+    "id": "math-fill-001",
+    "imagePath": "test-assets/vision/math-fill-001.jpg",
+    "subject": "math",
+    "questionType": "fill_blank",
+    "category": "math-fill",
+    "questionCount": 1,
+    "expectsQuestionText": true,
+    "expectsAnswer": true,
+    "notes": "示例：数学填空题，包含学生作答"
+  }
+}

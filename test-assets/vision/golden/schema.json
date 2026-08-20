@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GoldenVisionCase",
+  "description": "Phase 9.8 Golden Dataset 标注 schema：用于评估 Vision 识别可靠性。",
+  "type": "object",
+  "required": ["schemaVersion", "cases"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "description": "Schema 版本，如 1.0"
+    },
+    "description": {
+      "type": "string",
+      "description": "数据集说明"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "imagePath",
+          "subject",
+          "questionType",
+          "expectsQuestionText",
+          "expectsAnswer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "用例唯一 ID"
+          },
+          "imagePath": {
+            "type": "string",
+            "description": "真实图片路径（相对项目根目录）"
+          },
+          "subject": {
+            "type": "string",
+            "description": "期望科目，如 math / japanese / chinese / english"
+          },
+          "questionType": {
+            "type": "string",
+            "description": "期望题型，如 choice / fill_blank / proof / calculation / cloze / reading"
+          },
+          "expectsQuestionText": {
+            "type": "boolean",
+            "description": "该图是否应识别出题干文本"
+          },
+          "expectsAnswer": {
+            "type": "boolean",
+            "description": "该图是否应提取到学生答案（studentAnswer 或 studentAnswers）"
+          },
+          "category": {
+            "type": "string",
+            "description": "可选覆盖分类，如 math-choice / japanese-reading"
+          },
+          "questionCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：图片内题目数量，必须为正整数"
+          },
+          "notes": {
+            "type": "string",
+            "description": "人工备注"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

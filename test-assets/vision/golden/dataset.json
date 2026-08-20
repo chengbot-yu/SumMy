@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Phase 9.8.3 Golden Dataset：基于项目内 4 张真实脱敏图片的人工期望标注，结构已支持扩展至 20+ case。",
+  "cases": [
+    {
+      "id": "japanese-cloze-a3d19e62",
+      "imagePath": "test-assets/vision/a3d19e62cbec0873c5a7bce89db02f66.jpg",
+      "subject": "japanese",
+      "questionType": "cloze",
+      "category": "japanese-reading",
+      "questionCount": 10,
+      "expectsQuestionText": true,
+      "expectsAnswer": false,
+      "notes": "日语完形/阅读，图片未包含学生作答"
+    },
+    {
+      "id": "math-proof-a4dc49",
+      "imagePath": "test-assets/vision/a4dc49066350d8199c318f56c0d854c0.jpg",
+      "subject": "math",
+      "questionType": "proof",
+      "category": "math-subjective",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "数学证明大题，学生有手写过程与最终结论"
+    },
+    {
+      "id": "math-choice-choice-test",
+      "imagePath": "test-assets/vision/choice-test.jpg",
+      "subject": "math",
+      "questionType": "choice",
+      "category": "math-choice",
+      "questionCount": 5,
+      "expectsQuestionText": true,
+      "expectsAnswer": false,
+      "notes": "数学选择题，当前已知为高风险识别样本"
+    },
+    {
+      "id": "japanese-cloze-japanese-question-01",
+      "imagePath": "test-assets/vision/japanese-question-01.jpg",
+      "subject": "japanese",
+      "questionType": "cloze",
+      "category": "japanese-answer-list",
+      "questionCount": 10,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "日语完形/选择题，包含编号答案列表"
+    }
+  ]
+}

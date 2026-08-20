@@ -1,0 +1,102 @@
+{
+  "generatedAt": "2026-08-20T10:05:11.846Z",
+  "datasetCount": 4,
+  "metrics": {
+    "total": 4,
+    "subjectAccuracy": 0.5,
+    "questionTypeAccuracy": 0.25,
+    "questionTextAvailability": 0.75,
+    "answerExtractionRate": 1,
+    "answerExtractionDenominator": 2,
+    "subjectStats": [
+      {
+        "subject": "japanese",
+        "total": 2,
+        "subjectAccuracy": 0.5,
+        "questionTypeAccuracy": 0.5,
+        "questionTextAvailability": 1,
+        "answerExtractionRate": 1,
+        "answerExtractionDenominator": 1
+      },
+      {
+        "subject": "math",
+        "total": 2,
+        "subjectAccuracy": 0.5,
+        "questionTypeAccuracy": 0,
+        "questionTextAvailability": 0.5,
+        "answerExtractionRate": 1,
+        "answerExtractionDenominator": 1
+      }
+    ],
+    "evaluations": [
+      {
+        "caseId": "japanese-cloze-a3d19e62",
+        "imagePath": "test-assets/vision/a3d19e62cbec0873c5a7bce89db02f66.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "cloze",
+        "expectsQuestionText": true,
+        "expectsAnswer": false,
+        "actualSubject": "japanese",
+        "actualQuestionType": "cloze",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": true,
+        "errors": []
+      },
+      {
+        "caseId": "math-proof-a4dc49",
+        "imagePath": "test-assets/vision/a4dc49066350d8199c318f56c0d854c0.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "proof",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "math_subjective",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=math_subjective（期望 proof）"
+        ]
+      },
+      {
+        "caseId": "math-choice-choice-test",
+        "imagePath": "test-assets/vision/choice-test.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "choice",
+        "expectsQuestionText": true,
+        "expectsAnswer": false,
+        "actualSubject": "japanese",
+        "actualQuestionType": "reading",
+        "questionTextAvailable": false,
+        "answerExtracted": true,
+        "subjectCorrect": false,
+        "questionTypeCorrect": false,
+        "errors": [
+          "subject=japanese（期望 math）",
+          "questionType=reading（期望 choice）",
+          "questionText 为空"
+        ]
+      },
+      {
+        "caseId": "japanese-cloze-japanese-question-01",
+        "imagePath": "test-assets/vision/japanese-question-01.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "cloze",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualQuestionType": "choice",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": false,
+        "questionTypeCorrect": false,
+        "errors": [
+          "subject=未设置（期望 japanese）",
+          "questionType=choice（期望 cloze）"
+        ]
+      }
+    ]
+  }
+}
