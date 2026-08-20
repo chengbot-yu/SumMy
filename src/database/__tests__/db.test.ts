@@ -36,8 +36,8 @@ describe('getDatabase', () => {
     expect(mockDb.withTransactionAsync).toHaveBeenCalled();
   });
 
-  test('已是最新版本（version=1）：跳过迁移', async () => {
-    mockDb.getFirstAsync.mockResolvedValue({ user_version: 1 });
+  test('已是最新版本（version=6）：跳过迁移', async () => {
+    mockDb.getFirstAsync.mockResolvedValue({ user_version: 6 });
     await getDatabase();
     expect(mockDb.withTransactionAsync).not.toHaveBeenCalled();
   });
@@ -52,7 +52,7 @@ describe('getDatabase', () => {
     await getDatabase();
     await closeDatabase();
     // 重新获取
-    mockDb.getFirstAsync.mockResolvedValue({ user_version: 1 });
+    mockDb.getFirstAsync.mockResolvedValue({ user_version: 5 });
     await getDatabase();
     expect(mockDb.closeAsync).toHaveBeenCalled();
   });
@@ -70,12 +70,12 @@ describe('迁移脚本', () => {
     expect(hasInsertSubject).toBe(true);
   });
 
-  test('v1 建表后设置 user_version = 1', async () => {
+  test('v1 建表后设置 user_version = 6', async () => {
     mockDb.getFirstAsync.mockResolvedValue({ user_version: 0 });
     await getDatabase();
 
     const execCalls = mockDb.execAsync.mock.calls.map((c: any[]) => c[0] as string);
-    const hasVersionSet = execCalls.some((sql: string) => sql.includes('PRAGMA user_version = 1'));
+    const hasVersionSet = execCalls.some((sql: string) => sql.includes('PRAGMA user_version = 6'));
     expect(hasVersionSet).toBe(true);
   });
 });

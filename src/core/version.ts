@@ -4,4 +4,4 @@
  */
 export const APP_VERSION = '1.0.0';
 export const APP_NAME = 'AI错题本';
-export const DB_VERSION = 1; // 本地 SQLite 迁移版本（Phase 3 起递增）
+export const DB_VERSION = 6; // Phase 9.1：新增 papers / paper_questions 试卷存储表

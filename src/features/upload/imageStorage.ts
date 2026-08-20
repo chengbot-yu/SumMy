@@ -1,14 +1,18 @@
 /**
  * features/upload/imageStorage.ts —— 图片文件存储逻辑。
  *
- * 职责：将 picker/camera 返回的临时 URI 拷贝到 App 私有目录。
+ * 职责：将 picker/camera 返回的临时 URI 预处理（压缩+缩放）后拷贝到 App 私有目录。
  * Repository 只负责 SQLite 数据，本模块只负责文件系统操作。
  *
- * 存储位置：documentDirectory/images/<uuid>.<ext>
+ * Phase 9 优化：存储前先预处理（最大宽度 1280px + JPEG 0.85 压缩），
+ * 减少真实手机照片的体积，提高 Vision 识别稳定性。
+ *
+ * 存储位置：documentDirectory/images/<uuid>.jpg
  */
 
 import { File, Directory, Paths } from 'expo-file-system';
 import { generateUUID } from '../../core/uuid';
+import { preprocessImage, PREPROCESS_CONFIG } from './imagePreprocess';
 
 const IMAGES_SUBDIR = 'images';
 
@@ -22,35 +26,28 @@ function ensureImagesDir(): Directory {
 }
 
 /**
- * 从 URI 推断文件扩展名。
- * 默认 .jpg（相机拍摄的常见格式）。
- */
-function inferExtension(uri: string): string {
-  const lower = uri.toLowerCase();
-  if (lower.endsWith('.png')) return '.png';
-  if (lower.endsWith('.webp')) return '.webp';
-  if (lower.endsWith('.gif')) return '.gif';
-  return '.jpg';
-}
-
-/**
- * 将单张图片拷贝到 App 私有目录。
+ * 将单张图片预处理（压缩+缩放）后拷贝到 App 私有目录。
  * @param sourceUri 原始 file:// URI
  * @returns 相对路径（如 images/xxx.jpg）
  */
 export async function copyImageToStorage(sourceUri: string): Promise<string> {
   const imagesDir = ensureImagesDir();
-  const fileName = `${generateUUID()}${inferExtension(sourceUri)}`;
-  const destFile = new File(imagesDir, fileName);
 
-  const sourceFile = new File(sourceUri);
+  // Phase 9：预处理（resize + JPEG 压缩）
+  const processed = await preprocessImage(sourceUri);
+  const processedUri = processed.uri;
+
+  // 用预处理后的 URI 拷贝到私有目录
+  const fileName = `${generateUUID()}.jpg`; // 预处理输出 JPEG
+  const destFile = new File(imagesDir, fileName);
+  const sourceFile = new File(processedUri);
   await sourceFile.copy(destFile);
 
   return `${IMAGES_SUBDIR}/${fileName}`;
 }
 
 /**
- * 批量拷贝多张图片到 App 私有目录。
+ * 批量拷贝多张图片到 App 私有目录（每张先预处理）。
  * @param sourceUris 原始 URI 数组
  * @returns 相对路径数组（与输入顺序对应）
  */

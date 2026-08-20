@@ -32,7 +32,7 @@ import { DeepSeekClient } from '../deepseek/client';
 function mockSuccess(content = '测试成功') {
   mockFetch.mockResolvedValue({
     ok: true,
-    json: async () => ({
+    text: async () => JSON.stringify({
       choices: [{ message: { content } }],
       model: 'deepseek-chat',
       usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
@@ -107,14 +107,14 @@ describe('DeepSeekClient', () => {
   });
 
   test('invalid JSON response → INVALID_RESPONSE', async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: async () => 'not an object' });
+    mockFetch.mockResolvedValue({ ok: true, text: async () => 'not an object' });
     await expect(
       client().chat({ messages: [{ role: 'user', content: 'hi' }] }),
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 
   test('empty choices → INVALID_RESPONSE', async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ choices: [] }) });
+    mockFetch.mockResolvedValue({ ok: true, text: async () => JSON.stringify({ choices: [] }) });
     await expect(
       client().chat({ messages: [{ role: 'user', content: 'hi' }] }),
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });

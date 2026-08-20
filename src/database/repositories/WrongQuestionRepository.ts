@@ -21,6 +21,7 @@ export interface WrongQuestionRecord {
   subjectId: SubjectId;
   title: string;
   status: string;
+  favorite: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,6 +33,7 @@ function toRecord(row: WrongQuestionRow): WrongQuestionRecord {
     subjectId: row.subject_id as SubjectId,
     title: row.title,
     status: row.status,
+    favorite: row.favorite === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -67,6 +69,7 @@ export class WrongQuestionRepository {
       subjectId: input.subjectId,
       title: input.title ?? '',
       status: 'pending',
+      favorite: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -138,7 +141,7 @@ export class WrongQuestionRepository {
   /** 更新错题记录（部分字段）。 */
   async update(
     id: string,
-    data: { title?: string; status?: string; chapter?: string },
+    data: { title?: string; status?: string; chapter?: string; favorite?: boolean },
   ): Promise<void> {
     const sets: string[] = [];
     const values: (string | number)[] = [];
@@ -155,6 +158,10 @@ export class WrongQuestionRepository {
       sets.push('chapter = ?');
       values.push(data.chapter);
     }
+    if (data.favorite !== undefined) {
+      sets.push('favorite = ?');
+      values.push(data.favorite ? 1 : 0);
+    }
 
     if (sets.length === 0) return;
 
@@ -168,8 +175,75 @@ export class WrongQuestionRepository {
     );
   }
 
+  /** 切换收藏状态（收藏/取消收藏）。 */
+  async updateFavorite(id: string, favorite: boolean): Promise<void> {
+    await this.db.runAsync(
+      'UPDATE wrong_questions SET favorite = ?, updated_at = ? WHERE id = ?',
+      favorite ? 1 : 0,
+      new Date().toISOString(),
+      id,
+    );
+  }
+
   /** 删除错题（级联删除图片记录由 DB 处理）。 */
   async delete(id: string): Promise<void> {
     await this.db.runAsync('DELETE FROM wrong_questions WHERE id = ?', id);
+  }
+
+  /** 获取错题原始行（包含所有 AI 字段）。 */
+  async getRawById(id: string): Promise<WrongQuestionRow | null> {
+    return await this.db.getFirstAsync<WrongQuestionRow>(
+      'SELECT * FROM wrong_questions WHERE id = ?',
+      id,
+    );
+  }
+
+  /** 更新分析结果（Phase 4.1）。 */
+  async updateAnalysis(
+    id: string,
+    data: {
+      status?: string;
+      vision_status?: string;
+      vision_provider?: string;
+      vision_model?: string;
+      extracted_text?: string;
+      vision_result?: string;
+      ocr_confidence?: number;
+      analysis_status?: string;
+      analysis_provider?: string;
+      analysis_model?: string;
+      analysis_result?: string;
+      knowledge_points?: string;
+      error_reason?: string;
+      difficulty?: number;
+    },
+  ): Promise<void> {
+    const sets: string[] = [];
+    const values: (string | number)[] = [];
+
+    const allowedFields = [
+      'status', 'vision_status', 'vision_provider', 'vision_model',
+      'extracted_text', 'vision_result', 'ocr_confidence',
+      'analysis_status', 'analysis_provider', 'analysis_model',
+      'analysis_result', 'knowledge_points', 'error_reason', 'difficulty',
+    ] as const;
+
+    for (const field of allowedFields) {
+      if (data[field] !== undefined) {
+        sets.push(`${field} = ?`);
+        values.push(data[field] as string | number);
+      }
+    }
+
+    if (sets.length === 0) return;
+
+    sets.push('updated_at = ?');
+    values.push(new Date().toISOString());
+    values.push(id);
+
+    await this.db.runAsync(
+      `UPDATE wrong_questions SET ${sets.join(', ')} WHERE id = ?`,
+      ...values,
+    );
   }
 }

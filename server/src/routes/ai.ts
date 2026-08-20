@@ -76,6 +76,15 @@ router.post('/ai/test', async (req: Request, res: Response) => {
     const error = err as { code?: string; message?: string };
     const code = error.code ?? 'UNKNOWN_ERROR';
 
+    // === 增强错误诊断（不泄露 API Key） ===
+    console.error('[AI Test Error FULL]', {
+      name: err instanceof Error ? err.name : 'unknown',
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+      code: error.code,
+    });
+    // === 诊断结束 ===
+
     // 脱敏：不泄露 API Key 或内部细节
     if (code === 'AUTH_ERROR') {
       res.status(401).json({

@@ -19,12 +19,22 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { DB_VERSION } from '../core/version';
 import { up as migrate_001 } from './migrations/001_initial';
+import { up as migrate_002 } from './migrations/002_vision_result';
+import { up as migrate_003 } from './migrations/003_favorite';
+import { up as migrate_004 } from './migrations/004_knowledge_profile';
+import { up as migrate_005 } from './migrations/005_training_attempts';
+import { up as migrate_006 } from './migrations/006_papers';
 
 const DB_NAME = 'wrong_questions.db';
 
 /** 已注册的迁移脚本（按版本号升序）。 */
 const MIGRATIONS: Record<number, (db: SQLiteDatabase) => Promise<void>> = {
   1: migrate_001,
+  2: migrate_002,
+  3: migrate_003,
+  4: migrate_004,
+  5: migrate_005,
+  6: migrate_006,
 };
 
 let _db: SQLiteDatabase | null = null;

@@ -158,9 +158,68 @@ describe('WrongQuestionRepository', () => {
       );
     });
 
+    test('更新标题后读取正确（getById 返回新标题）', async () => {
+      // 模拟更新后的行
+      mockGetFirstAsync.mockResolvedValueOnce({
+        id: 'q1', subject_id: 'math', title: '高考日语助词专项', status: 'pending',
+        created_at: '2026-01-01', updated_at: '2026-01-02',
+      });
+      // 先更新
+      await repo.update('q1', { title: '高考日语助词专项' });
+      // 再读取
+      const updated = await repo.getById('q1');
+      expect(updated).not.toBeNull();
+      expect(updated?.title).toBe('高考日语助词专项');
+    });
+
+    test('空标题保存应被拒绝（Repository 层不做校验，由 UI 层拦截）', async () => {
+      // Repository 允许空字符串（UI 层禁止），但不应崩溃
+      await expect(repo.update('q1', { title: '  ' })).resolves.toBeUndefined();
+    });
+
     test('空更新：不执行 SQL', async () => {
       await repo.update('q1', {});
       expect(mockRunAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('favorite（收藏）', () => {
+    test('默认未收藏（favorite=0 映射为 false）', async () => {
+      mockGetFirstAsync.mockResolvedValueOnce({
+        id: 'q1', subject_id: 'math', title: 't', status: 'pending',
+        favorite: 0, created_at: 't', updated_at: 't',
+      });
+      const record = await repo.getById('q1');
+      expect(record?.favorite).toBe(false);
+    });
+
+    test('收藏成功（updateFavorite true → favorite=1）', async () => {
+      await repo.updateFavorite('q1', true);
+      expect(mockRunAsync).toHaveBeenCalledWith(
+        'UPDATE wrong_questions SET favorite = ?, updated_at = ? WHERE id = ?',
+        1,
+        expect.any(String),
+        'q1',
+      );
+    });
+
+    test('取消收藏成功（updateFavorite false → favorite=0）', async () => {
+      await repo.updateFavorite('q1', false);
+      expect(mockRunAsync).toHaveBeenCalledWith(
+        'UPDATE wrong_questions SET favorite = ?, updated_at = ? WHERE id = ?',
+        0,
+        expect.any(String),
+        'q1',
+      );
+    });
+
+    test('收藏状态重新读取正确（favorite=1 映射为 true）', async () => {
+      mockGetFirstAsync.mockResolvedValueOnce({
+        id: 'q1', subject_id: 'math', title: 't', status: 'pending',
+        favorite: 1, created_at: 't', updated_at: 't',
+      });
+      const fetched = await repo.getById('q1');
+      expect(fetched?.favorite).toBe(true);
     });
   });
 

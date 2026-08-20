@@ -1,0 +1,7 @@
+{
+  "subject": "math",
+  "expectedQuestionType": "calculation",
+  "expectedIsSubjective": true,
+  "expectedAnswerSource": "handwriting",
+  "riskLevel": "high"
+}

@@ -46,7 +46,8 @@
         }
       ],
       "expo-dev-client",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

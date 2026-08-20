@@ -22,7 +22,7 @@ import type {
 } from './types';
 
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
-const DEFAULT_TIMEOUT = 30000;
+const DEFAULT_TIMEOUT = 60000;
 const DEFAULT_MAX_RETRIES = 2;
 
 export class DeepSeekClient {
@@ -52,6 +52,11 @@ export class DeepSeekClient {
     if (!messages.length) {
       throw this.error('BAD_REQUEST', 'messages array is empty');
     }
+
+    // === 请求日志（不打印 API Key / 消息内容） ===
+    const messageLength = messages.reduce((sum, m) => sum + m.content.length, 0);
+    this.log(`[DeepSeek Request] model=deepseek-chat messages=${messages.length} contentLen=${messageLength} maxTokens=${maxTokens}`, 'info');
+    // === 日志结束 ===
 
     const body = {
       model: 'deepseek-chat',
@@ -86,9 +91,13 @@ export class DeepSeekClient {
 
       clearTimeout(timer);
 
+      // === 响应日志（只打印状态与 body 预览，不打印 Key） ===
+      const rawBody = await response.text().catch(() => '');
+      this.log(`[DeepSeek Response] status=${response.status} bodyPreview=${rawBody.slice(0, 200)}`, 'info');
+      // === 日志结束 ===
+
       // HTTP 错误
       if (!response.ok) {
-        const rawBody = await response.text().catch(() => '');
         const error = this.mapHttpError(response.status, rawBody);
         if (this.isRetryable(error.code) && attempt < this.maxRetries) {
           this.log(`Retryable error: ${error.code}, retrying...`, 'warn');
@@ -98,8 +107,13 @@ export class DeepSeekClient {
         throw error;
       }
 
-      // 解析响应
-      const data: unknown = await response.json();
+      // 解析响应（body 已读取为文本，需要转 JSON）
+      let data: unknown;
+      try {
+        data = JSON.parse(rawBody);
+      } catch {
+        throw this.error('INVALID_RESPONSE', '响应不是有效 JSON');
+      }
       return this.validateResponse(data);
     } catch (err: unknown) {
       clearTimeout(timer);
@@ -179,6 +193,17 @@ export class DeepSeekClient {
     }
 
     const choice = obj.choices[0] as Record<string, unknown>;
+
+    // === finish_reason 日志（仅诊断，不改接口）：length 表示输出被 token 上限截断 ===
+    const finishReason = typeof choice.finish_reason === 'string' ? choice.finish_reason : '';
+    if (finishReason) {
+      this.log(`[DeepSeek Response] finish_reason=${finishReason}`, 'info');
+    }
+    if (finishReason === 'length') {
+      this.log('[DeepSeek WARNING] output truncated by token limit', 'warn');
+    }
+    // === finish_reason 日志结束 ===
+
     const msg = choice.message as Record<string, unknown> | undefined;
     const content = msg?.content;
 
