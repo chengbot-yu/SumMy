@@ -1,0 +1,251 @@
+{
+  "generatedAt": "2026-08-20T11:10:51.199Z",
+  "datasetCount": 13,
+  "metrics": {
+    "total": 13,
+    "subjectAccuracy": 0.7692307692307693,
+    "questionTypeAccuracy": 0.23076923076923078,
+    "questionTextAvailability": 0.9230769230769231,
+    "answerExtractionRate": 1,
+    "answerExtractionDenominator": 11,
+    "subjectStats": [
+      {
+        "subject": "japanese",
+        "total": 6,
+        "subjectAccuracy": 0.6666666666666666,
+        "questionTypeAccuracy": 0.3333333333333333,
+        "questionTextAvailability": 1,
+        "answerExtractionRate": 1,
+        "answerExtractionDenominator": 5
+      },
+      {
+        "subject": "math",
+        "total": 7,
+        "subjectAccuracy": 0.8571428571428571,
+        "questionTypeAccuracy": 0.14285714285714285,
+        "questionTextAvailability": 0.8571428571428571,
+        "answerExtractionRate": 1,
+        "answerExtractionDenominator": 6
+      }
+    ],
+    "evaluations": [
+      {
+        "caseId": "japanese-cloze-a3d19e62",
+        "imagePath": "test-assets/vision/a3d19e62cbec0873c5a7bce89db02f66.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "cloze",
+        "expectsQuestionText": true,
+        "expectsAnswer": false,
+        "actualSubject": "japanese",
+        "actualQuestionType": "cloze",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": true,
+        "errors": []
+      },
+      {
+        "caseId": "math-proof-a4dc49",
+        "imagePath": "test-assets/vision/a4dc49066350d8199c318f56c0d854c0.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "proof",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "proof",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": true,
+        "errors": []
+      },
+      {
+        "caseId": "math-choice-choice-test",
+        "imagePath": "test-assets/vision/choice-test.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "choice",
+        "expectsQuestionText": true,
+        "expectsAnswer": false,
+        "actualSubject": "japanese",
+        "actualQuestionType": "reading",
+        "questionTextAvailable": false,
+        "answerExtracted": true,
+        "subjectCorrect": false,
+        "questionTypeCorrect": false,
+        "errors": [
+          "subject=japanese（期望 math）",
+          "questionType=reading（期望 choice）",
+          "questionText 为空"
+        ]
+      },
+      {
+        "caseId": "japanese-cloze-japanese-question-01",
+        "imagePath": "test-assets/vision/japanese-question-01.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "cloze",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualQuestionType": "choice",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": false,
+        "questionTypeCorrect": false,
+        "errors": [
+          "subject=未设置（期望 japanese）",
+          "questionType=choice（期望 cloze）"
+        ]
+      },
+      {
+        "caseId": "japanese-001",
+        "imagePath": "test-assets/vision/japanese1.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "reading",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "japanese",
+        "actualQuestionType": "choice",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=choice（期望 reading）"
+        ]
+      },
+      {
+        "caseId": "japanese-002",
+        "imagePath": "test-assets/vision/japanese2.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "reading",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "japanese",
+        "actualQuestionType": "reading",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": true,
+        "errors": []
+      },
+      {
+        "caseId": "japanese-003",
+        "imagePath": "test-assets/vision/japanese3.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "reading",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "japanese",
+        "actualQuestionType": "choice",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=choice（期望 reading）"
+        ]
+      },
+      {
+        "caseId": "japanese-004",
+        "imagePath": "test-assets/vision/japanese4.jpg",
+        "expectedSubject": "japanese",
+        "expectedQuestionType": "reading",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualQuestionType": "choice",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": false,
+        "questionTypeCorrect": false,
+        "errors": [
+          "subject=未设置（期望 japanese）",
+          "questionType=choice（期望 reading）"
+        ]
+      },
+      {
+        "caseId": "math-fill-002",
+        "imagePath": "test-assets/vision/math-fill-002.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "fill_blank",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "calculation",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=calculation（期望 fill_blank）"
+        ]
+      },
+      {
+        "caseId": "math-fill-003",
+        "imagePath": "test-assets/vision/math-fill-003.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "fill_blank",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "calculation",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=calculation（期望 fill_blank）"
+        ]
+      },
+      {
+        "caseId": "math-fill-004",
+        "imagePath": "test-assets/vision/math-fill-004.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "fill_blank",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "math_subjective",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=math_subjective（期望 fill_blank）"
+        ]
+      },
+      {
+        "caseId": "math-fill-005",
+        "imagePath": "test-assets/vision/math-fill-005.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "fill_blank",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "calculation",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=calculation（期望 fill_blank）"
+        ]
+      },
+      {
+        "caseId": "math-fill-006",
+        "imagePath": "test-assets/vision/math-fill-006.jpg",
+        "expectedSubject": "math",
+        "expectedQuestionType": "fill_blank",
+        "expectsQuestionText": true,
+        "expectsAnswer": true,
+        "actualSubject": "math",
+        "actualQuestionType": "proof",
+        "questionTextAvailable": true,
+        "answerExtracted": true,
+        "subjectCorrect": true,
+        "questionTypeCorrect": false,
+        "errors": [
+          "questionType=proof（期望 fill_blank）"
+        ]
+      }
+    ]
+  }
+}

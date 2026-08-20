@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "description": "Phase 9.8.3 Golden Dataset：基于项目内 4 张真实脱敏图片的人工期望标注，结构已支持扩展至 20+ case。",
+  "description": "Phase 9.8.3 Golden Dataset：基于真实脱敏图片的人工期望标注。",
   "cases": [
     {
       "id": "japanese-cloze-a3d19e62",
@@ -11,7 +11,7 @@
       "questionCount": 10,
       "expectsQuestionText": true,
       "expectsAnswer": false,
-      "notes": "日语完形/阅读，图片未包含学生作答"
+      "notes": "日语完形/阅读"
     },
     {
       "id": "math-proof-a4dc49",
@@ -22,7 +22,7 @@
       "questionCount": 1,
       "expectsQuestionText": true,
       "expectsAnswer": true,
-      "notes": "数学证明大题，学生有手写过程与最终结论"
+      "notes": "数学证明大题"
     },
     {
       "id": "math-choice-choice-test",
@@ -33,7 +33,7 @@
       "questionCount": 5,
       "expectsQuestionText": true,
       "expectsAnswer": false,
-      "notes": "数学选择题，当前已知为高风险识别样本"
+      "notes": "数学选择题"
     },
     {
       "id": "japanese-cloze-japanese-question-01",
@@ -44,7 +44,108 @@
       "questionCount": 10,
       "expectsQuestionText": true,
       "expectsAnswer": true,
-      "notes": "日语完形/选择题，包含编号答案列表"
+      "notes": "日语答案列表"
+    },
+
+    {
+      "id": "japanese-001",
+      "imagePath": "test-assets/vision/japanese1.jpg",
+      "subject": "japanese",
+      "questionType": "reading",
+      "category": "japanese-reading",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实日语题图片"
+    },
+    {
+      "id": "japanese-002",
+      "imagePath": "test-assets/vision/japanese2.jpg",
+      "subject": "japanese",
+      "questionType": "reading",
+      "category": "japanese-reading",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实日语题图片"
+    },
+    {
+      "id": "japanese-003",
+      "imagePath": "test-assets/vision/japanese3.jpg",
+      "subject": "japanese",
+      "questionType": "reading",
+      "category": "japanese-reading",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实日语题图片"
+    },
+    {
+      "id": "japanese-004",
+      "imagePath": "test-assets/vision/japanese4.jpg",
+      "subject": "japanese",
+      "questionType": "reading",
+      "category": "japanese-reading",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实日语题图片"
+    },
+
+    {
+      "id": "math-fill-002",
+      "imagePath": "test-assets/vision/math-fill-002.jpg",
+      "subject": "math",
+      "questionType": "fill_blank",
+      "category": "math-fill",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实数学填空题图片"
+    },
+    {
+      "id": "math-fill-003",
+      "imagePath": "test-assets/vision/math-fill-003.jpg",
+      "subject": "math",
+      "questionType": "fill_blank",
+      "category": "math-fill",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实数学填空题图片"
+    },
+    {
+      "id": "math-fill-004",
+      "imagePath": "test-assets/vision/math-fill-004.jpg",
+      "subject": "math",
+      "questionType": "fill_blank",
+      "category": "math-fill",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实数学填空题图片"
+    },
+    {
+      "id": "math-fill-005",
+      "imagePath": "test-assets/vision/math-fill-005.jpg",
+      "subject": "math",
+      "questionType": "fill_blank",
+      "category": "math-fill",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实数学填空题图片"
+    },
+    {
+      "id": "math-fill-006",
+      "imagePath": "test-assets/vision/math-fill-006.jpg",
+      "subject": "math",
+      "questionType": "fill_blank",
+      "category": "math-fill",
+      "questionCount": 1,
+      "expectsQuestionText": true,
+      "expectsAnswer": true,
+      "notes": "真实数学填空题图片"
     }
   ]
 }
