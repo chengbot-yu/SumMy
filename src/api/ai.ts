@@ -7,8 +7,11 @@
  * 安全解析：所有响应必须先验证是否为 JSON，禁止直接 JSON.parse HTML。
  */
 
-import { API_BASE_URL } from './config';
 import type { AIModelConfig } from '../features/aiConfig/modelConfig';
+import { getDatabase } from '../database/db';
+import { SettingsRepository } from '../database/repositories/SettingsRepository';
+import { getLocalProviderById } from '../ai/providerStorage';
+import { analyzeImageWithProvider, analyzeReviewWithProvider, generateQuestionWithProvider, testProviderConnection } from '../ai/localAiClient';
 
 /** 安全解析响应：非 JSON（如 HTML 错误页）时返回 null，不抛异常。 */
 async function safeParseJson(response: Response): Promise<unknown | null> {
@@ -41,22 +44,25 @@ export interface AiTestResult {
 
 export async function testAiConnection(message: string, providerId?: string): Promise<AiTestResult> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/ai/test`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, providerId }),
-    });
-    const data = await safeParseJson(response);
-    if (!data) {
-      return { success: false, error: { code: 'INVALID_RESPONSE', message: '服务器返回了非 JSON 响应' } };
+    const provider = providerId ? await getLocalProviderById(providerId) : await getActiveProvider();
+    if (!provider) {
+      return { success: false, error: { code: 'NO_PROVIDER', message: '请先配置并选择 AI Provider' } };
     }
-    if (!response.ok) {
-      return { success: false, error: (data as { error?: { code: string; message: string } }).error ?? { code: 'UNKNOWN', message: '请求失败' } };
+    const result = await testProviderConnection(provider, message);
+    if (!result.success) {
+      return { success: false, error: { code: 'LOCAL_AI_ERROR', message: result.error ?? 'AI 调用失败' } };
     }
-    return data as AiTestResult;
+    return {
+      success: true,
+      data: {
+        content: message,
+        model: result.model ?? provider.models[0] ?? '',
+        usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+      },
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '网络连接失败';
-    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到服务器: ${msg}` } };
+    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到 AI Provider: ${msg}` } };
   }
 }
 
@@ -145,27 +151,35 @@ export interface AnalyzeResult {
 /** 调用后端 AI 分析接口（Vision + DeepSeek）。 */
 export async function analyzeQuestion(
   imageBase64: string,
-  subjectName: string,
-  imageConfig?: AIModelConfig | null,
+  _subjectName: string,
+  _imageConfig?: AIModelConfig | null,
   providerId?: string,
 ): Promise<AnalyzeResult> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/ai/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64, subjectName, imageConfig, providerId }),
-    });
-    const data = await safeParseJson(response);
-    if (!data) {
-      return { success: false, error: { code: 'INVALID_RESPONSE', message: '服务器返回了非 JSON 响应' } };
+    const provider = providerId ? await getLocalProviderById(providerId) : await getActiveProvider();
+    if (!provider) {
+      return { success: false, error: { code: 'NO_PROVIDER', message: '请先配置并选择 AI Provider' } };
     }
-    if (!response.ok) {
-      return { success: false, error: (data as { error?: { code: string; message: string } }).error ?? { code: 'UNKNOWN', message: '请求失败' } };
+    const local = await analyzeImageWithProvider(provider, imageBase64, 'image/jpeg');
+    if (!local.success || !local.content) {
+      return { success: false, error: { code: 'LOCAL_AI_ERROR', message: local.error ?? 'AI 调用失败' } };
     }
-    return data as AnalyzeResult;
+    let visionResult: Record<string, unknown>;
+    try {
+      visionResult = JSON.parse(local.content) as Record<string, unknown>;
+    } catch {
+      return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
+    }
+    return {
+      success: true,
+      data: {
+        visionResult: visionResult as never,
+        visionModel: local.model,
+      },
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '网络连接失败';
-    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到服务器: ${msg}` } };
+    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到 AI Provider: ${msg}` } };
   }
 }
 
@@ -177,22 +191,31 @@ export async function analyzeReview(
   subjectName: string,
 ): Promise<AnalyzeResult> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/ai/analyze/review`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reviewedVisionResult, subjectName }),
-    });
-    const data = await safeParseJson(response);
-    if (!data) {
-      return { success: false, error: { code: 'INVALID_RESPONSE', message: '服务器返回了非 JSON 响应' } };
+    const provider = await getActiveProvider();
+    if (!provider) {
+      return { success: false, error: { code: 'NO_PROVIDER', message: '请先配置并选择 AI Provider' } };
     }
-    if (!response.ok) {
-      return { success: false, error: (data as { error?: { code: string; message: string } }).error ?? { code: 'UNKNOWN', message: '请求失败' } };
+    const local = await analyzeReviewWithProvider(provider, reviewedVisionResult, subjectName);
+    if (!local.success || !local.content) {
+      return { success: false, error: { code: 'LOCAL_AI_ERROR', message: local.error ?? 'AI 调用失败' } };
     }
-    return data as AnalyzeResult;
+    let analysisResult: Record<string, unknown>;
+    try {
+      analysisResult = JSON.parse(local.content) as Record<string, unknown>;
+    } catch {
+      return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
+    }
+    return {
+      success: true,
+      data: {
+        visionResult: reviewedVisionResult as never,
+        analysisResult: analysisResult as never,
+        analysisModel: provider.models[0],
+      },
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '网络连接失败';
-    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到服务器: ${msg}` } };
+    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到 AI Provider: ${msg}` } };
   }
 }
 
@@ -225,21 +248,31 @@ export async function generateQuestion(input: {
   errorReason?: string;
 }): Promise<GenerateQuestionApiResult> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/ai/question`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const data = await safeParseJson(response);
-    if (!data) {
-      return { success: false, error: { code: 'INVALID_RESPONSE', message: '服务器返回了非 JSON 响应' } };
+    const provider = await getActiveProvider();
+    if (!provider) {
+      return { success: false, error: { code: 'NO_PROVIDER', message: '请先配置并选择 AI Provider' } };
     }
-    if (!response.ok) {
-      return { success: false, error: (data as { error?: { code: string; message: string } }).error ?? { code: 'UNKNOWN', message: '请求失败' } };
+    const local = await generateQuestionWithProvider(provider, input);
+    if (!local.success || !local.content) {
+      return { success: false, error: { code: 'LOCAL_AI_ERROR', message: local.error ?? 'AI 调用失败' } };
     }
-    return data as GenerateQuestionApiResult;
+    let question: GeneratedQuestion;
+    try {
+      question = JSON.parse(local.content) as GeneratedQuestion;
+    } catch {
+      return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
+    }
+    return { success: true, data: { question } };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '网络连接失败';
-    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到服务器: ${msg}` } };
+    return { success: false, error: { code: 'NETWORK_ERROR', message: `无法连接到 AI Provider: ${msg}` } };
   }
+}
+
+async function getActiveProvider() {
+  const db = await getDatabase();
+  const repo = new SettingsRepository(db);
+  const providerId = await repo.get('ai_selected_provider_id');
+  if (!providerId) return null;
+  return getLocalProviderById(providerId);
 }

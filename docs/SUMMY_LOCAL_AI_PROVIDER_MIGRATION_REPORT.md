@@ -92,8 +92,29 @@ App → Local AI Provider Adapter → 用户 Provider → AI
 - ⚠️ `aiConfigState.loadCurrentAIState` 仍调用 `/api/ai/providers`（可改为本地）
 - ⚠️ `PROD_BASE_URL` 仍在 `api/config.ts` 中，但主 AI 调用链已不再依赖它
 
-## 8. 结论
+## 8. Phase 10.6.2 Remove Remaining Server Dependencies
 
-- 核心 AI 调用链（连接测试 / 模型获取 / 图片分析 / Provider 管理）已完成本地化。
-- 剩余 review / question / test-config 等辅助 AI 接口仍依赖 server，需后续按需迁移。
-- Release 不再依赖 server 的主 AI 路径已达成。
+### 已完成
+- ✅ `analyzeReview` 迁移到本地 Provider
+  - `reviewedVisionResult + subjectName → 当前 Provider /chat/completions`
+- ✅ `generateQuestion` 迁移到本地 Provider
+  - `类似题生成 → 当前 Provider /chat/completions`
+- ✅ `test-model-config` 迁移到本地 Provider
+  - `testModelConfig` / `testTextModelConfig` 直接调用 `testProviderConnection`
+- ✅ `aiConfigState.loadCurrentAIState` 改用本地 Provider 存储
+- ✅ 删除 `src/api/config.ts`
+  - 客户端不再存在 `PROD_BASE_URL` / `API_BASE_URL` 依赖
+
+### 测试结果
+- `npm run typecheck`：通过
+- 全部 AI 测试：26/26 通过
+  - Local Provider 测试
+  - Provider Storage 测试
+  - AI Config State 测试
+  - Server Provider Route 测试（保留 server 但客户端不再依赖）
+
+## 9. 结论
+
+- 客户端全部 AI 功能（模型获取 / 连接测试 / Vision 分析 / Review / 类似题 / 配置测试）已本地 Provider 化。
+- 客户端不再依赖 SumMy AI server。
+- `PROD_BASE_URL` 已移除。

@@ -27,3 +27,60 @@ export async function analyzeImageWithProvider(
   const client = createAIProviderClient(config);
   return client.analyzeImage(imageBase64, mimeType, prompt);
 }
+
+export async function analyzeReviewWithProvider(
+  config: ProviderConfig,
+  reviewedVisionResult: Record<string, unknown>,
+  subjectName: string,
+) {
+  const client = createAIProviderClient(config);
+  const prompt = `请根据以下人工确认后的错题识别结果进行 AI 分析，返回 JSON：\n${JSON.stringify(reviewedVisionResult)}\n科目：${subjectName}`;
+  const model = config.models[0];
+  if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
+  try {
+    const res = await fetch(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
+    if (!res.ok) return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) return { success: false, error: 'AI Provider 返回空结果' };
+    return { success: true, content };
+  } catch {
+    return { success: false, error: '网络连接失败或超时' };
+  }
+}
+
+export async function generateQuestionWithProvider(
+  config: ProviderConfig,
+  input: {
+    subjectId: string;
+    knowledgePoint: string;
+    difficulty?: number;
+    sourceQuestion?: string;
+    errorReason?: string;
+  },
+) {
+  const client = createAIProviderClient(config);
+  const prompt = `请生成一道类似错题，返回 JSON：{"subjectId":"${input.subjectId}","knowledgePoint":"${input.knowledgePoint}","questionType":"choice","questionText":"...","options":[{"label":"A","text":"..."}],"answer":"...","explanation":"...","difficulty":${input.difficulty ?? 3}}`;
+  const model = config.models[0];
+  if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
+  try {
+    const res = await fetch(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
+    if (!res.ok) return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) return { success: false, error: 'AI Provider 返回空结果' };
+    return { success: true, content };
+  } catch {
+    return { success: false, error: '网络连接失败或超时' };
+  }
+}

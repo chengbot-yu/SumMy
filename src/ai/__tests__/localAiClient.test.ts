@@ -1,5 +1,5 @@
 import { OpenAICompatibleProvider } from '../providers/OpenAICompatibleProvider';
-import { fetchModelsFromProvider, testProviderConnection, analyzeImageWithProvider } from '../localAiClient';
+import { fetchModelsFromProvider, testProviderConnection, analyzeImageWithProvider, analyzeReviewWithProvider, generateQuestionWithProvider } from '../localAiClient';
 import type { ProviderConfig } from '../providers/types';
 
 function mockFetch(ok: boolean, status: number, body: unknown) {
@@ -58,5 +58,21 @@ describe('Local AI Provider Client', () => {
     const result = await analyzeImageWithProvider(configA, 'base64', 'image/jpeg', 'prompt');
     expect(result.success).toBe(false);
     expect(result.error).toBe('当前模型不支持图片识别');
+  });
+
+  it('analyze review uses local provider', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '{"analysis":"ok"}' } }] }) as unknown as typeof fetch;
+    const result = await analyzeReviewWithProvider(configA, { questionText: 'x' }, 'math');
+    expect(result.success).toBe(true);
+    const url = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    expect(url).toContain('a.example.com');
+  });
+
+  it('generate question uses local provider', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '{"subjectId":"math"}' } }] }) as unknown as typeof fetch;
+    const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
+    expect(result.success).toBe(true);
+    const url = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    expect(url).toContain('b.example.com');
   });
 });

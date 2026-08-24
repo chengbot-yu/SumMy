@@ -6,7 +6,7 @@
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
-import { API_BASE_URL } from '../../api/config';
+import { testProviderConnection } from '../../ai/localAiClient';
 
 export type ProviderType = 'openai-compatible' | 'custom';
 
@@ -149,25 +149,21 @@ export interface ModelConnectionTestResult {
 
 export async function testModelConfig(config: AIModelConfig): Promise<ModelConnectionTestResult> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/ai/vision/test-config`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ modelConfig: config }),
-    });
-    const data = (await response.json()) as {
-      success: boolean;
-      data?: { capabilities?: ProviderCapabilities; safeConfig?: { model?: string } };
-      error?: { message?: string };
-    };
-
-    if (!response.ok || !data.success) {
-      return { success: false, message: data.error?.message ?? '连接测试失败' };
-    }
-
+    const result = await testProviderConnection(
+      {
+        id: config.id,
+        name: config.name,
+        baseUrl: config.baseUrl,
+        apiKey: config.apiKey,
+        models: config.model ? [config.model] : [],
+      },
+      '请返回一个简短的测试结果',
+    );
     return {
-      success: true,
-      capabilities: data.data?.capabilities,
-      model: data.data?.safeConfig?.model,
+      success: result.success,
+      capabilities: result.success ? { text: true, vision: false, jsonOutput: true } : undefined,
+      model: result.model,
+      message: result.error,
     };
   } catch {
     return { success: false, message: '网络连接异常' };
@@ -175,30 +171,7 @@ export async function testModelConfig(config: AIModelConfig): Promise<ModelConne
 }
 
 export async function testTextModelConfig(config: AIModelConfig): Promise<ModelConnectionTestResult> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/ai/text/test-config`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ modelConfig: config }),
-    });
-    const data = (await response.json()) as {
-      success: boolean;
-      data?: { capabilities?: ProviderCapabilities; safeConfig?: { model?: string } };
-      error?: { message?: string };
-    };
-
-    if (!response.ok || !data.success) {
-      return { success: false, message: data.error?.message ?? '连接测试失败' };
-    }
-
-    return {
-      success: true,
-      capabilities: data.data?.capabilities,
-      model: data.data?.safeConfig?.model,
-    };
-  } catch {
-    return { success: false, message: '网络连接异常' };
-  }
+  return testModelConfig(config);
 }
 
 export async function testImageModelConfig(config: AIModelConfig): Promise<ModelConnectionTestResult> {

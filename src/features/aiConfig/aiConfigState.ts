@@ -6,9 +6,9 @@
  * 不包含 apiKey。
  */
 
-import { API_BASE_URL } from '../../api/config';
 import { getDatabase } from '../../database/db';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
+import { getLocalProviders } from '../../ai/providerStorage';
 import type { SafeAIProvider } from './AIProviderManager';
 
 export type CurrentAIState =
@@ -74,9 +74,8 @@ export async function loadCurrentAIState(): Promise<CurrentAIState> {
 
   let providers: SafeAIProvider[] = [];
   try {
-    const res = await fetch(`${API_BASE_URL}/api/ai/providers`);
-    const json = (await res.json()) as { data?: SafeAIProvider[] };
-    providers = json.data ?? [];
+    const local = await getLocalProviders();
+    providers = local.map((p) => ({ ...p, enabled: true }));
   } catch {
     providers = [];
   }
