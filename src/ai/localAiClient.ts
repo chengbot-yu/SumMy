@@ -5,6 +5,7 @@
 
 import { createAIProviderClient } from './providers/factory';
 import type { ModelInfo, ProviderConfig } from './providers/types';
+import { parseProviderJson } from './parseJson';
 
 export const LOCAL_VISION_PROMPT = `你是错题整理助手。请识别图片中的题目并只返回 JSON，不要 Markdown，不要额外说明。必须包含字段：questionText、options、studentAnswer、studentWork、correctAnswer、questionType、confidence。如果学生未作答，studentAnswer 返回 null。JSON 格式：{"questionText":"...","options":[],"studentAnswer":"...","studentWork":"...","correctAnswer":"...","questionType":"choice","confidence":0.9}`;
 
@@ -117,15 +118,24 @@ export async function generateQuestionWithProvider(
     questionType?: string;
   },
 ) {
-  const client = createAIProviderClient(config);
-  const prompt = `请根据以下用户错题生成一道变式题：同知识点、同题型、难度接近、不改变考查方向，不允许生成无关题目。只能返回 JSON，禁止 Markdown、解释文字、多余字段。JSON 必须包含：questionText、questionType、options、answer、analysis。示例：{"subjectId":"${input.subjectId}","knowledgePoint":"${input.knowledgePoint}","questionType":"${input.questionType ?? 'choice'}","questionText":"...","options":[{"label":"A","text":"..."}],"answer":"...","analysis":"...","difficulty":${input.difficulty ?? 3}}\n原错题题干：${input.sourceQuestion ?? ''}\n原错题知识点：${input.knowledgePoint ?? ''}\n原错题错误原因：${input.errorReason ?? ''}`;
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
-  try {
+
+  const systemPrompt = `你是数学题目生成器。用户会提供一道错题，你必须只输出一个 JSON 对象，禁止任何解释、解题过程、Markdown、代码块或前后文字。JSON 必须包含：questionText、questionType、options、answer、analysis。所有字段值必须是字符串或数组。数学公式必须作为 JSON 字符串，例如 "questionText":"求数列a_n的通项公式"。示例：{"questionText":"...","questionType":"choice","options":[{"label":"A","text":"..."}],"answer":"...","analysis":"..."}`;
+
+  const userPrompt = `请根据以下用户错题生成一道变式题：同知识点、同题型、难度接近、不改变考查方向，不允许生成无关题目。只能返回 JSON，禁止 Markdown、解释文字、多余字段。JSON 必须包含：questionText、questionType、options、answer、analysis。示例：{"subjectId":"${input.subjectId}","knowledgePoint":"${input.knowledgePoint}","questionType":"${input.questionType ?? 'choice'}","questionText":"...","options":[{"label":"A","text":"..."}],"answer":"...","analysis":"...","difficulty":${input.difficulty ?? 3}}\n原错题题干：${input.sourceQuestion ?? ''}\n原错题知识点：${input.knowledgePoint ?? ''}\n原错题错误原因：${input.errorReason ?? ''}`;
+
+  const requestChat = async (messages: Array<{ role: 'system' | 'user'; content: string }>) => {
     const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
+      body: JSON.stringify({
+        model,
+        messages,
+        max_tokens: 2048,
+        temperature: 0.4,
+        response_format: { type: 'json_object' },
+      }),
     }, 60000);
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
@@ -145,7 +155,34 @@ export async function generateQuestionWithProvider(
     if (!content) {
       return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
     }
-    return { success: true, content };
+    return { success: true as const, content };
+  };
+
+  try {
+    const first = await requestChat([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ]);
+    if (!first.success) return first;
+
+    // 第一次返回必须可解析为 JSON；否则重试一次
+    try {
+      parseProviderJson(first.content!);
+      return first;
+    } catch {
+      const retry = await requestChat([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+        { role: 'user', content: '你刚才没有按照要求返回 JSON。请重新输出，只允许 JSON，不要解释文字或 Markdown。' },
+      ]);
+      if (!retry.success) return retry;
+      try {
+        parseProviderJson(retry.content!);
+        return retry;
+      } catch {
+        return { success: false, error: 'AI 连续两次未返回合法 JSON，请检查模型或中转站配置' };
+      }
+    }
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       return { success: false, error: 'AI 请求超时，请检查网络或稍后重试' };
