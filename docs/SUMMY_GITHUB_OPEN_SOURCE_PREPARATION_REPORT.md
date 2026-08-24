@@ -83,10 +83,28 @@
 - `npm run typecheck`：✅ 通过
 - 全部测试：**67 suites / 937 tests / 0 failed**
 
-## 9. 结论
+## 9. Release Candidate Verification
+
+### Clean Environment 验证
+- 删除 `node_modules` 后重新执行 `pnpm install`：✅ 成功
+- `npm run typecheck`：✅ 通过
+- `npm test -- --runInBand`：✅ 通过
+
+### 测试结果
+- Suites：67 passed
+- Tests：937 passed
+- Failed：0
+
+### 当前限制
+- `server/` 已标记 DEPRECATED，仅保留历史代码与测试。
+- Vision Benchmark dataset 已扩展至 13 个真实图片用例，测试基准已同步。
+- App 不依赖任何 SumMy 后端服务器。
+
+## 10. 结论
 
 - SumMy 已满足开源发布准备条件。
 - 无客户端服务器依赖。
 - 无敏感文件入库。
 - README 与环境示例已就绪。
 - 测试套件完全干净。
+- Clean Environment 验证通过。
