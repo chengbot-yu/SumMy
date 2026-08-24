@@ -5,7 +5,16 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF",
+      "dark": {
+        "image": "./assets/splash.png",
+        "backgroundColor": "#1C1C1E"
+      }
+    },
+    "userInterfaceStyle": "automatic",
     "scheme": "aiwrongquestion",
     "ios": {
       "supportsTablet": true,
