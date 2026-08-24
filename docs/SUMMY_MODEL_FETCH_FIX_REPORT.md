@@ -120,11 +120,21 @@ POST /api/ai/providers/fetch-models
 - `POST /api/ai/providers` → 200，返回 `apiKeyMasked`
 - `GET /api/ai/providers` → 200，返回已保存 Provider 列表
 
-## 9. 结论
+## 9. End-to-End Persistence Verification
+
+- 后端持久化 API 已验证：`POST /api/ai/providers` + `GET /api/ai/providers` 均返回 200
+- 真机 UI 完整持久化流程：**未完成**
+  - 尝试在 Debug App 中进入 AI 设置并继续操作时，`uiautomator` 无法获取 idle 状态
+  - 原因：AIProviderManager 存在持续循环动画（float animation），导致 UI 自动化工具无法稳定 dump
+  - 这不是功能错误，而是自动化验证环境限制
+- 因此“重启后 Provider/Model 恢复”尚未通过 UI 自动化确认
+- 需要人工在真机上完成最后一次保存/重启确认，或后续禁用动画后再跑自动化
+
+## 10. 结论
 
 - 后端模型获取 API 已补齐
 - 真实 API 可获取模型列表
 - UI 获取模型流程已真机验证成功
 - 错误展示不再出现 `无法获取模型列表：无法获取模型列表` 的重复文案
 - Provider 持久化 API 已补齐并通过后端验证
-- 真机 UI 重新进入后的持久化完整流程建议在下次 Beta 会话中复测
+- 真机 UI 持久化 E2E 受自动化 idle 限制未完成，建议人工复测
