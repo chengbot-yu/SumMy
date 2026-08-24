@@ -107,7 +107,7 @@ export default function ExamsScreen() {
               <View style={styles.iconCircle}>
                 <Ionicons name="document-text" size={18} color={theme.primary} />
               </View>
-              <Pressable onPress={() => handleOpen(item.id)}>
+              <AnimatedPressable onPress={() => handleOpen(item.id)}>
                 <Text style={[styles.cardTitle, typography.bodyLarge]}>{item.title}</Text>
                 <Text style={[styles.cardMeta, typography.caption]}>
                   {subjectDisplayName(item.subjectId)} · {item.questionCount} 题
@@ -115,7 +115,7 @@ export default function ExamsScreen() {
                 <Text style={[styles.cardMeta, typography.caption]}>
                   {new Date(item.createdAt).toLocaleString()}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
             <Pressable style={styles.deleteBtn} onPress={() => handleDelete(item)} hitSlop={8}>
               <Ionicons name="trash-outline" size={16} color={theme.danger} />

@@ -3,11 +3,12 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassCard } from '../components/GlassCard';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 import { typography } from '../theme/glass';
 import { useTheme } from '../theme/ThemeContext';
 import { getDatabase } from '../database/db';
@@ -80,7 +81,7 @@ export default function SearchScreen() {
           </View>
         ) : null}
         {items.map((item) => (
-          <Pressable
+          <AnimatedPressable
             key={`${item.type}-${item.id}`}
             onPress={() => (item.type === 'mistake' ? openMistake(item.id) : openPaper(item.id))}
           >
@@ -105,7 +106,7 @@ export default function SearchScreen() {
                 </Text>
               ) : null}
             </GlassCard>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </ScrollView>
     </SafeAreaView>
