@@ -72,8 +72,35 @@
 - `aiConfigState.test.ts`：5/5
 - 合计：15/15 通过
 
-## 8. 结论
+## 8. Final Consistency Verification
 
-- Provider 管理链路已基本稳定。
-- Vision 调用已接入用户当前 Provider，不再默认 fallback。
-- 中转站 OpenAI-compatible Vision 模型可通过 `/chat/completions` + `image_url` 调用。
+### Release API 地址检查
+- `src/api/config.ts` 的 `PROD_BASE_URL` 仍为占位符 `https://your-production-server.com`。
+- ⚠️ 需要真实生产 API 地址后才能构建正式 Release APK。
+- 未修改为 localhost / debug 地址。
+
+### Provider 删除状态清理
+- 删除当前激活 Provider 时，已自动清理：
+  - `ai_selected_provider_id`
+  - `ai_selected_model`
+  - 若删除的是 Vision / Analysis Provider，也清理对应配置
+- 删除后下一次 AI 请求会提示未选择 Provider，不会自动 fallback 到 DeepSeek。
+
+### Provider 切换测试
+- 新增测试：
+  - Provider A → analyze 请求发送到 A endpoint
+  - Provider B → analyze 请求发送到 B endpoint
+- 验证通过，无旧 baseUrl / model / apiKey 缓存残留。
+
+### 配置生命周期
+- 创建 → 保存 → 读取 → 修改 → 删除：后端 CRUD 测试覆盖。
+
+### 最终状态
+- Provider 管理、连接测试、模型获取、图片分析均使用当前选中 Provider。
+- 无隐藏 DeepSeek fallback。
+- Release API 地址是唯一剩余阻塞项（需要真实生产地址）。
+
+## 9. 结论
+
+- AI Provider 系统一致性已完成。
+- 除 Release 生产 API 地址外，无其他阻塞项。

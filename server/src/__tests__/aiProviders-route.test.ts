@@ -132,6 +132,28 @@ describe('AI connection test uses selected provider', () => {
 });
 
 describe('Vision analyze uses selected provider', () => {
+  it('switches to provider B when providerId points to B', async () => {
+    const app = createApp();
+    await request(app).post('/api/ai/providers').send({ name: 'A', baseUrl: 'https://a.example.com/v1', apiKey: 'key-a', models: ['vision-a'] });
+    await request(app).post('/api/ai/providers').send({ name: 'B', baseUrl: 'https://b.example.com/v1', apiKey: 'key-b', models: ['vision-b'] });
+    const get = await request(app).get('/api/ai/providers');
+    const providerB = get.body.data.find((p: { name: string }) => p.name === 'B');
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: JSON.stringify({ questionText: '题目', options: [], questionType: 'choice', confidence: 0.9 }) } }],
+        model: 'vision-b',
+      }),
+    } as Response) as unknown as typeof fetch;
+
+    const result = await analyzeWithUserProvider(providerB.id, 'base64data', 'image/jpeg');
+    expect(result.model).toBe('vision-b');
+    const calledUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    expect(calledUrl).toContain('b.example.com');
+  });
+
   it('calls provider A baseUrl when providerId points to A', async () => {
     const app = createApp();
     await request(app).post('/api/ai/providers').send({ name: 'A', baseUrl: 'https://a.example.com/v1', apiKey: 'key-a', models: ['vision-model'] });

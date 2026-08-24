@@ -253,14 +253,36 @@ export default function AIProviderManager() {
               Alert.alert('删除失败', 'Provider 不存在');
               return;
             }
-            if (selectedProviderId === id) {
-              setSelectedProviderId('');
-              setSelectedModel('');
+            const shouldClearVision = visionProviderId === id;
+            const shouldClearAnalysis = analysisProviderId === id;
+            if (selectedProviderId === id || shouldClearVision || shouldClearAnalysis) {
+              if (selectedProviderId === id) {
+                setSelectedProviderId('');
+                setSelectedModel('');
+              }
+              if (shouldClearVision) {
+                setVisionProviderId('');
+                setVisionModel('');
+              }
+              if (shouldClearAnalysis) {
+                setAnalysisProviderId('');
+                setAnalysisModel('');
+              }
               try {
                 const db = await getDatabase();
                 const repo = new SettingsRepository(db);
-                await repo.remove('ai_selected_provider_id');
-                await repo.remove('ai_selected_model');
+                if (selectedProviderId === id) {
+                  await repo.remove('ai_selected_provider_id');
+                  await repo.remove('ai_selected_model');
+                }
+                if (shouldClearVision) {
+                  await repo.remove('ai_vision_provider_id');
+                  await repo.remove('ai_vision_model');
+                }
+                if (shouldClearAnalysis) {
+                  await repo.remove('ai_analysis_provider_id');
+                  await repo.remove('ai_analysis_model');
+                }
               } catch {
                 // 清理失败不影响删除结果
               }
