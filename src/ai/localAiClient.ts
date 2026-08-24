@@ -84,6 +84,7 @@ export async function analyzeReviewWithProvider(
       choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
       error?: { message?: string };
       output?: string;
+      model?: string;
     };
     if (!res.ok) {
       const msg = data.error?.message ?? `HTTP ${res.status}`;
@@ -137,11 +138,13 @@ export async function generateQuestionWithProvider(
         response_format: { type: 'json_object' },
       }),
     }, 60000);
+    console.log('[ExamAI] request model', JSON.stringify({ model }));
     console.log('[ExamAI] response_format sent', JSON.stringify({ type: 'json_object' }));
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
       error?: { message?: string };
       output?: string;
+      model?: string;
     };
     if (!res.ok) {
       const msg = data.error?.message ?? `HTTP ${res.status}`;
@@ -158,6 +161,7 @@ export async function generateQuestionWithProvider(
     }
     const safePreview = content.slice(0, 100).replace(/(questionText|question|title|answer|solution|correctAnswer)["']?\s*[:=]\s*["'][^"']*/gi, '$1: "<hidden>"');
     console.log('[ExamAI] response', JSON.stringify({
+      model: data.model ?? model,
       keys: Object.keys(data),
       contentLength: content.length,
       preview: safePreview,
