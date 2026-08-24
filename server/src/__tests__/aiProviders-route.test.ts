@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import aiProvidersRouter from '../routes/aiProviders';
 import aiRoutes from '../routes/ai';
+import { analyzeWithUserProvider } from '../routes/analyze';
 
 const dataFile = path.resolve(process.cwd(), 'server', 'data', 'aiProviders.json');
 
@@ -127,6 +128,29 @@ describe('AI connection test uses selected provider', () => {
     const calledUrl = fetchMock.mock.calls[0][0] as string;
     expect(calledUrl).toContain('relay.example.com');
     expect(calledUrl).not.toContain('api.deepseek.com');
+  });
+});
+
+describe('Vision analyze uses selected provider', () => {
+  it('calls provider A baseUrl when providerId points to A', async () => {
+    const app = createApp();
+    await request(app).post('/api/ai/providers').send({ name: 'A', baseUrl: 'https://a.example.com/v1', apiKey: 'key-a', models: ['vision-model'] });
+    const get = await request(app).get('/api/ai/providers');
+    const providerId = get.body.data[0].id;
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: JSON.stringify({ questionText: '题目', options: [], questionType: 'choice', confidence: 0.9 }) } }],
+        model: 'vision-model',
+      }),
+    } as Response) as unknown as typeof fetch;
+
+    const result = await analyzeWithUserProvider(providerId, 'base64data', 'image/jpeg');
+    expect(result.model).toBe('vision-model');
+    const calledUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    expect(calledUrl).toContain('a.example.com');
   });
 });
 

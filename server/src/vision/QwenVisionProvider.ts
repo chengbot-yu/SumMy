@@ -17,7 +17,7 @@ const ENDPOINT = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/complet
 const DEFAULT_MODEL = 'qwen3-vl-plus';
 const DEFAULT_TIMEOUT = 60000;
 
-const VISION_PROMPT = `You are an expert OCR assistant for a Chinese Gaokao (高考) multi-subject exam error-collection app.
+export const VISION_PROMPT = `You are an expert OCR assistant for a Chinese Gaokao (高考) multi-subject exam error-collection app.
 
 Supported subjects: Japanese (日语), Chinese (语文), Math (数学), History (历史), Politics (政治), Geography (地理).
 

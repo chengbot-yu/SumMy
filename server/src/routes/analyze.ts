@@ -11,7 +11,7 @@
  * Debug 模式：每个请求带 requestId，输出 [REQUEST xxx] 阶段日志，便于追踪失败点。
  */
 
-import { Router, type Request, type Response } from 'express';
+import { Router, type Request, type Response as ExpressResponse } from 'express';
 import { randomUUID } from 'node:crypto';
 import { DeepSeekClient } from '../deepseek/client';
 import { analyzeFromVisionOutput } from '../deepseek/analysis';
@@ -22,6 +22,9 @@ import { detectMathSubjectiveStructure } from '../vision/mathRecognition';
 import { runVisionConsensus } from '../vision/consensus/visionConsensus';
 import { validateAnalysisInput } from '../vision/analysisInputValidation';
 import { logVisionRecognition } from '../vision/visionLogger';
+import { VISION_PROMPT } from '../vision/QwenVisionProvider';
+import { validateVisionOutput } from '../vision/types';
+import { decryptApiKey, readProviders } from './aiProviders';
 
 const router = Router();
 
@@ -36,15 +39,87 @@ function getDeepseekClient(): DeepSeekClient {
   return deepseekClient;
 }
 
+export async function analyzeWithUserProvider(
+  providerId: string,
+  imageBase64: string,
+  mimeType: string,
+): Promise<{ output: import('../vision/types').VisionOutput; model: string; latencyMs: number }> {
+  const provider = readProviders().find((p) => p.id === providerId);
+  if (!provider) throw new Error('Provider不存在');
+  const model = provider.models[0];
+  if (!model) throw new Error('当前 Provider 没有可用模型');
+  const rawKey = decryptApiKey(provider.encryptedApiKey);
+
+  const body = {
+    model,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: VISION_PROMPT },
+          { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+        ],
+      },
+    ],
+    max_tokens: 2048,
+    temperature: 0,
+  };
+
+  const start = Date.now();
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${provider.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${rawKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new Error('当前 Provider 连接失败或超时');
+  }
+
+  if (!upstream.ok) {
+    throw new Error(`当前模型不支持图片识别或上游返回 HTTP ${upstream.status}`);
+  }
+
+  const data = (await upstream.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+    model?: string;
+  };
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error('当前模型返回空结果');
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error('当前模型返回结果无法解析，请确认模型支持 Vision');
+  }
+
+  const validation = validateVisionOutput(parsed);
+  if (!validation.valid) {
+    throw new Error(`当前模型返回格式错误：${validation.error}`);
+  }
+
+  return {
+    output: validation.output,
+    model: data.model ?? model,
+    latencyMs: Date.now() - start,
+  };
+}
+
 /** POST /api/ai/analyze */
-router.post('/ai/analyze', async (req: Request, res: Response) => {
+router.post('/ai/analyze', async (req: Request, res: ExpressResponse) => {
   const requestId = randomUUID().slice(0, 8);
   const log = (stage: string, detail = '') =>
     console.log(`[REQUEST ${requestId}] ${stage}${detail ? ` ${detail}` : ''}`);
 
   try {
     log('received');
-    const { imageBase64, subjectName } = req.body;
+    const { imageBase64, subjectName, providerId } = req.body;
     log('body', `imageBase64_len=${imageBase64?.length ?? 0} subjectName=${subjectName}`);
 
     // 参数校验
@@ -59,21 +134,31 @@ router.post('/ai/analyze', async (req: Request, res: Response) => {
       return;
     }
 
-    // ── Step 1: Vision Consensus（Phase 7.9：主模型 + 低置信副模型仲裁）──
-    log('vision_start');
-    const primaryProvider = createPrimaryVisionProvider();
-    const secondaryProvider = createSecondaryVisionProvider();
-    const consensus = await runVisionConsensus(primaryProvider, secondaryProvider, {
-      imageBase64,
-      mimeType: 'image/jpeg',
-      subjectName: subjectName.trim(),
-    });
-    log('vision_success', `providers=${consensus.providers.map((p) => p.provider).join('+')} agreement=${consensus.agreementScore} review=${consensus.needsHumanReview}`);
+    // ── Step 1: Vision（使用用户当前激活 Provider，禁止隐藏 fallback）──
+    if (!providerId || typeof providerId !== 'string') {
+      log('FAILED', 'stage=no provider selected');
+      res.status(400).json({ success: false, error: { code: 'NO_PROVIDER', message: '未选择 AI Provider，无法分析' } });
+      return;
+    }
 
-    const visionResult = {
-      output: consensus.finalResult,
-      model: consensus.providers.map((p) => p.provider).join('+'),
-      latencyMs: 0,
+    log('vision_start', `providerId=${providerId}`);
+    let visionResult: { output: import('../vision/types').VisionOutput; model: string; latencyMs: number };
+    try {
+      visionResult = await analyzeWithUserProvider(providerId, imageBase64, 'image/jpeg');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '当前 Provider 调用失败';
+      log('FAILED', `stage=user provider vision ${msg}`);
+      res.json({ success: false, error: { code: 'VISION_PROVIDER_FAILED', message: msg } });
+      return;
+    }
+    log('vision_success', `provider=${providerId} model=${visionResult.model}`);
+
+    const consensus = {
+      agreementScore: 1,
+      needsHumanReview: false,
+      providers: [{ provider: visionResult.model }],
+      finalResult: visionResult.output,
+      reason: [] as string[],
     };
 
     // Phase 5.2.1：后端安全兜底 —— 答案来源优先级 studentAnswers > studentWork 解析 > studentAnswer；

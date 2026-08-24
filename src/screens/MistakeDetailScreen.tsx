@@ -16,6 +16,7 @@ import { extractAnalysisText } from '../core/analysisText';
 import { MathTextRenderer } from '../components/MathTextRenderer';
 import { convertLatexToUnicode } from '../utils/mathText';
 import { getDatabase } from '../database/db';
+import { SettingsRepository } from '../database/repositories/SettingsRepository';
 import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 import { ImageRecordRepository } from '../database/repositories/ImageRecordRepository';
 import { analyzeQuestion, analyzeReview } from '../api/ai';
@@ -274,7 +275,9 @@ export default function MistakeDetailScreen() {
       const subjectName = subjectNameOf(data.subjectId);
       const db = await getDatabase();
       const imageConfig = await loadImageModelConfig(db);
-      const result = await analyzeQuestion(imageBase64, subjectName, imageConfig);
+      const settingsRepo = new SettingsRepository(db);
+      const providerId = await settingsRepo.get('ai_selected_provider_id');
+      const result = await analyzeQuestion(imageBase64, subjectName, imageConfig, providerId ?? undefined);
 
       if (result.success) {
         // Phase 7.11：高风险 → 进入人工确认（不直接保存）

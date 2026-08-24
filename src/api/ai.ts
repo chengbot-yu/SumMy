@@ -147,12 +147,13 @@ export async function analyzeQuestion(
   imageBase64: string,
   subjectName: string,
   imageConfig?: AIModelConfig | null,
+  providerId?: string,
 ): Promise<AnalyzeResult> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/ai/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64, subjectName, imageConfig }),
+      body: JSON.stringify({ imageBase64, subjectName, imageConfig, providerId }),
     });
     const data = await safeParseJson(response);
     if (!data) {

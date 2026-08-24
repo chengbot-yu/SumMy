@@ -53,7 +53,27 @@
 4. Release `PROD_BASE_URL` 配置为真实后端地址。
 5. 网络异常分类提示（401 / 403 / 500 / 超时）未完全细化。
 
-## 6. 结论
+## 6. Analyze Routing Fix
+
+- 前端 `analyzeQuestion` 增加 `providerId` 参数。
+- MistakeDetail 分析时从 `SettingsRepository` 读取 `ai_selected_provider_id` 并传入。
+- 后端 `/api/ai/analyze`：
+  - 必须携带 `providerId`，否则返回 `未选择 AI Provider，无法分析`
+  - 使用该 Provider 的 `baseUrl` / 解密后的 `apiKey` / model 调用 `/chat/completions`
+  - 使用图片 `image_url` + 既有 Vision Prompt
+  - 解析并校验 VisionOutput
+  - 失败时返回明确错误：`当前模型不支持图片识别` / `当前模型返回空结果` / `当前模型返回结果无法解析`
+- 不再使用默认 Qwen/Gemini 隐藏 fallback。
+
+## 7. 测试结果（更新）
+
+- `npm run typecheck`：通过
+- `aiProviders-route.test.ts`：10/10（含 Vision analyze 使用 Provider A）
+- `aiConfigState.test.ts`：5/5
+- 合计：15/15 通过
+
+## 8. 结论
 
 - Provider 管理链路已基本稳定。
-- Vision 调用一致性仍存在，需下一阶段接入当前 Provider。
+- Vision 调用已接入用户当前 Provider，不再默认 fallback。
+- 中转站 OpenAI-compatible Vision 模型可通过 `/chat/completions` + `image_url` 调用。
