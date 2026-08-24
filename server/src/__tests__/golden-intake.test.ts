@@ -31,23 +31,23 @@ function writeCaseJson(dir: string, name: string, caseObj: Record<string, unknow
 describe('checkGoldenIntake', () => {
   test('新增合法 case：报告 newCaseCount 且覆盖率提升', () => {
     const dir = makeIntakeDir();
-    writeImage(dir, 'math-fill-001.jpg');
-    writeCaseJson(dir, 'math-fill-001.json', {
-      id: 'math-fill-001',
-      imagePath: join(dir, 'math-fill-001.jpg'),
-      subject: 'math',
-      questionType: 'fill_blank',
-      category: 'math-fill',
+    writeImage(dir, 'chinese-classical-001.jpg');
+    writeCaseJson(dir, 'chinese-classical-001.json', {
+      id: 'chinese-classical-001',
+      imagePath: join(dir, 'chinese-classical-001.jpg'),
+      subject: 'chinese',
+      questionType: 'classical_chinese',
+      category: 'chinese-classical',
       questionCount: 1,
       expectsQuestionText: true,
       expectsAnswer: true,
-      notes: '数学填空题',
+      notes: '语文文言文',
     });
 
     const result = checkGoldenIntake(loadGoldenDataset(), loadCoveragePlan(), dir);
     expect(result.validIntakeCases).toHaveLength(1);
     expect(result.newCaseCount).toBe(1);
-    expect(result.newQuestionTypes).toContain('fill_blank');
+    expect(result.newQuestionTypes).toContain('classical_chinese');
     expect(result.coverageDelta).toBeGreaterThan(0);
     expect(result.checks[0].valid).toBe(true);
   });
@@ -96,24 +96,24 @@ describe('checkGoldenIntake', () => {
     expect(result.checks[0].errors.some((e) => e.includes('questionType 非法'))).toBe(true);
   });
 
-  test('coverage 变化：新增 math/fill_blank 后覆盖率提升', () => {
+  test('coverage 变化：新增 japanese/choice 后覆盖率提升', () => {
     const dir = makeIntakeDir();
-    writeImage(dir, 'math-fill-002.jpg');
-    writeCaseJson(dir, 'math-fill-002.json', {
-      id: 'math-fill-002',
-      imagePath: join(dir, 'math-fill-002.jpg'),
-      subject: 'math',
-      questionType: 'fill_blank',
+    writeImage(dir, 'jp-choice-001.jpg');
+    writeCaseJson(dir, 'jp-choice-001.json', {
+      id: 'jp-choice-001',
+      imagePath: join(dir, 'jp-choice-001.jpg'),
+      subject: 'japanese',
+      questionType: 'choice',
       expectsQuestionText: true,
       expectsAnswer: true,
     });
 
     const dataset = loadGoldenDataset();
     const plan = loadCoveragePlan();
-    const before = 4 / 11;
+    const before = 5 / 11;
     const result = checkGoldenIntake(dataset, plan, dir);
-    expect(result.projectedCoverage.categoryCoverageRate).toBeCloseTo(5 / 11);
-    expect(result.coverageDelta).toBeCloseTo(5 / 11 - before);
-    expect(result.projectedCoverage.coveredCategories).toContain('math/fill_blank');
+    expect(result.projectedCoverage.categoryCoverageRate).toBeCloseTo(6 / 11);
+    expect(result.coverageDelta).toBeCloseTo(6 / 11 - before);
+    expect(result.projectedCoverage.coveredCategories).toContain('japanese/choice');
   });
 });

@@ -56,10 +56,10 @@ const GOLDEN_MATH_PROOF: GoldenVisionCase = {
 };
 
 describe('Golden Dataset 加载', () => {
-  test('加载项目内 dataset.json，包含 4 个真实图片用例', () => {
+  test('加载项目内 dataset.json，包含 13 个真实图片用例', () => {
     const dataset = loadGoldenDataset();
     expect(dataset.schemaVersion).toBe('1.0');
-    expect(dataset.cases).toHaveLength(4);
+    expect(dataset.cases).toHaveLength(13);
     expect(dataset.cases.every((c) => c.id && c.imagePath && c.subject && c.questionType)).toBe(true);
   });
 

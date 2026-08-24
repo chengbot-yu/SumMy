@@ -72,9 +72,21 @@
   - 4 个失败均为既有 golden dataset 数量断言（期望 4 条，实际 dataset 13 条），与本次开源整理无关。
 - AI 相关测试：全部通过（Local Provider / Provider Storage / AI Config State / Server Route）。
 
-## 8. 结论
+## 8. Final Test Verification
+
+- 修复 4 个 golden dataset 测试基准：
+  - `golden-benchmark.test.ts`：dataset 数量 4 → 13
+  - `golden-dataset-validator.test.ts`：caseCount 4 → 13
+  - `golden-coverage.test.ts`：更新科目/题型/覆盖率/缺失类别期望
+  - `golden-intake.test.ts`：使用未覆盖类别（chinese/classical、japanese/choice）验证覆盖率提升
+- 仅修改测试文件，未修改业务代码。
+- `npm run typecheck`：✅ 通过
+- 全部测试：**67 suites / 937 tests / 0 failed**
+
+## 9. 结论
 
 - SumMy 已满足开源发布准备条件。
 - 无客户端服务器依赖。
 - 无敏感文件入库。
 - README 与环境示例已就绪。
+- 测试套件完全干净。

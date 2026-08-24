@@ -47,16 +47,19 @@ describe('computeGoldenCoverage', () => {
     const plan = loadCoveragePlan();
     const stats = computeGoldenCoverage(dataset, plan);
 
-    expect(stats.totalCases).toBe(4);
-    expect(stats.subjectCounts).toEqual({ math: 2, japanese: 2 });
+    expect(stats.totalCases).toBe(13);
+    expect(stats.subjectCounts).toEqual({ japanese: 6, math: 7 });
     expect(stats.questionTypeCounts.choice).toBe(1);
     expect(stats.questionTypeCounts.proof).toBe(1);
     expect(stats.questionTypeCounts.cloze).toBe(2);
+    expect(stats.questionTypeCounts.reading).toBe(4);
+    expect(stats.questionTypeCounts.fill_blank).toBe(5);
     expect(stats.annotationCompleteness).toBe(1);
     expect(stats.imageExistenceRate).toBe(1);
-    expect(stats.categoryCoverageRate).toBeCloseTo(4 / 11);
+    expect(stats.categoryCoverageRate).toBeCloseTo(5 / 11);
     expect(stats.coveredCategories).toContain('math/choice');
-    expect(stats.missingCategories).toContain('math/fill_blank');
+    expect(stats.coveredCategories).toContain('math/fill_blank');
+    expect(stats.missingCategories).toContain('japanese/choice');
   });
 
   test('空 dataset 统计为 0 且保留缺失类别', () => {
@@ -76,10 +79,10 @@ describe('computeGoldenCoverage', () => {
     const plan = loadCoveragePlan();
     const stats = computeGoldenCoverage(dataset, plan);
 
-    expect(stats.missingCategories).toContain('math/fill_blank');
     expect(stats.missingCategories).toContain('japanese/choice');
     expect(stats.missingCategories).toContain('chinese/reading');
     expect(stats.missingCategories).toContain('english/choice');
+    expect(stats.missingCategories).toContain('japanese/handwriting');
   });
 
   test('完整 dataset：类别覆盖率为 100%', () => {

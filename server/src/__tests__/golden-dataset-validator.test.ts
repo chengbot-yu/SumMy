@@ -41,7 +41,7 @@ describe('validateGoldenDataset', () => {
     const result = validateGoldenDataset(loadGoldenDataset());
     expect(result.valid).toBe(true);
     expect(result.errors).toEqual([]);
-    expect(result.caseCount).toBe(4);
+    expect(result.caseCount).toBe(13);
   });
 
   test('缺少图片时明确报错', () => {
