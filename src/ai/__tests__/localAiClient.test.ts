@@ -96,4 +96,11 @@ describe('Local AI Provider Client', () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain('未返回生成内容');
   });
+
+  it('generate question falls back to reasoning_content', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '', reasoning_content: '{"subjectId":"math"}' } }] }) as unknown as typeof fetch;
+    const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
+    expect(result.success).toBe(true);
+    expect(result.content).toContain('subjectId');
+  });
 });

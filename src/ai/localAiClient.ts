@@ -79,7 +79,11 @@ export async function analyzeReviewWithProvider(
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
     }, 60000);
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
+      error?: { message?: string };
+      output?: string;
+    };
     if (!res.ok) {
       const msg = data.error?.message ?? `HTTP ${res.status}`;
       if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
@@ -88,7 +92,8 @@ export async function analyzeReviewWithProvider(
     if (!Array.isArray(data.choices) || data.choices.length === 0) {
       return { success: false, error: 'AI模型未返回 choices，请检查中转站响应' };
     }
-    const content = data.choices[0]?.message?.content;
+    const message = data.choices[0]?.message;
+    const content = message?.content || message?.reasoning_content || message?.text || message?.output_text || data.output;
     if (!content) {
       return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
     }
@@ -122,7 +127,11 @@ export async function generateQuestionWithProvider(
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
     }, 60000);
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
+      error?: { message?: string };
+      output?: string;
+    };
     if (!res.ok) {
       const msg = data.error?.message ?? `HTTP ${res.status}`;
       if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
@@ -131,7 +140,8 @@ export async function generateQuestionWithProvider(
     if (!Array.isArray(data.choices) || data.choices.length === 0) {
       return { success: false, error: 'AI模型未返回 choices，请检查中转站响应' };
     }
-    const content = data.choices[0]?.message?.content;
+    const message = data.choices[0]?.message;
+    const content = message?.content || message?.reasoning_content || message?.text || message?.output_text || data.output;
     if (!content) {
       return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
     }
