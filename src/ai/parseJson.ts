@@ -31,6 +31,7 @@ export function parseProviderJson(content: string): unknown {
   const arrayMatch = trimmed.match(/\[[\s\S]*\]/);
   if (arrayMatch) candidates.push(arrayMatch[0].trim());
 
+  let lastError = '';
   for (const candidate of candidates) {
     try {
       const parsed = JSON.parse(candidate);
@@ -40,16 +41,17 @@ export function parseProviderJson(content: string): unknown {
         if (nested.startsWith('{') || nested.startsWith('[')) {
           try {
             return JSON.parse(nested);
-          } catch {
-            // 保留外层 string
+          } catch (err) {
+            lastError = err instanceof Error ? err.message : String(err);
           }
         }
       }
       return parsed;
-    } catch {
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
       // 尝试下一个候选
     }
   }
 
-  throw new Error('AI Provider 返回内容无法解析为 JSON');
+  throw new Error(`AI Provider 返回内容无法解析为 JSON${lastError ? `：${lastError}` : ''}`);
 }
