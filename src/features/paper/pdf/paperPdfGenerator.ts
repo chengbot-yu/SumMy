@@ -21,6 +21,7 @@
 import * as Print from 'expo-print';
 import { File, Paths } from 'expo-file-system';
 import type { PaperQuestionSnapshot } from '../../../database/repositories/PaperQuestionRepository';
+import { formatMathForHtml } from '../../../ai/mathFormat';
 
 export interface PaperPdfQuestion {
   sortOrder: number;
@@ -118,13 +119,13 @@ export function buildPaperHtml(input: PaperPdfInput): string {
 
       // 题干
       if (snapshot.questionText && snapshot.questionText.trim().length > 0) {
-        parts.push(`<div class="question-text">${escapeHtml(snapshot.questionText)}</div>`);
+        parts.push(`<div class="question-text">${formatMathForHtml(escapeHtml(snapshot.questionText))}</div>`);
       }
 
       // 选项（如果存在）
       if (snapshot.options && snapshot.options.length > 0) {
         const optionsHtml = snapshot.options
-          .map((o) => `<div class="option-line">${escapeHtml(o.label)}. ${escapeHtml(o.text)}</div>`)
+          .map((o) => `<div class="option-line">${escapeHtml(o.label)}. ${formatMathForHtml(escapeHtml(o.text))}</div>`)
           .join('');
         parts.push(`<div class="options">${optionsHtml}</div>`);
       }

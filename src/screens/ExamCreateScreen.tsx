@@ -56,7 +56,8 @@ export default function ExamCreateScreen() {
         questionCount: parsedCount,
         ...(difficulty ? { difficulty } : {}),
         ...(kps.length > 0 ? { knowledgePoints: kps } : {}),
-        aiGenerate: false,
+        aiGenerate: true,
+        onProgress: (current, total) => setProgress(`正在生成第 ${current}/${total} 题...`),
       });
       navigation.replace('ExamDetail', { paperId: result.paper.id });
     } catch (err) {

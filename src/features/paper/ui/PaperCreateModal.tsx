@@ -51,7 +51,7 @@ export default function PaperCreateModal({ visible, subjectId, subjectName, sele
         questionCount: count,
         selectedQuestionIds: selectedIds,
         sortMode,
-        aiGenerate: false,
+        aiGenerate: true,
       });
       Alert.alert(
         '生成成功',
