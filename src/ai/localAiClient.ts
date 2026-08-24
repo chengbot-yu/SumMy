@@ -6,7 +6,7 @@
 import { createAIProviderClient } from './providers/factory';
 import type { ModelInfo, ProviderConfig } from './providers/types';
 
-export const LOCAL_VISION_PROMPT = `你是错题整理助手。请识别图片中的题目并返回 JSON：{"questionText":"...","options":[],"questionType":"choice","confidence":0.9}`;
+export const LOCAL_VISION_PROMPT = `你是错题整理助手。请识别图片中的题目并只返回 JSON，不要 Markdown，不要额外说明。JSON 格式：{"questionText":"...","options":[],"questionType":"choice","confidence":0.9}`;
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();

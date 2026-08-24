@@ -22,6 +22,7 @@ import { ImageRecordRepository } from '../database/repositories/ImageRecordRepos
 import { analyzeReview } from '../api/ai';
 import { getLocalProviderById } from '../ai/providerStorage';
 import { analyzeImageWithProvider } from '../ai/localAiClient';
+import { parseProviderJson } from '../ai/parseJson';
 
 import type { MistakeStackParamList } from '../navigation/MistakeStack';
 import { VisionReviewScreen, type VisionReviewPayload } from '../features/vision/ui/VisionReviewScreen';
@@ -299,7 +300,7 @@ export default function MistakeDetailScreen() {
       }
       let parsedVision: Record<string, unknown>;
       try {
-        parsedVision = JSON.parse(localResult.content) as Record<string, unknown>;
+        parsedVision = parseProviderJson(localResult.content) as Record<string, unknown>;
       } catch {
         Alert.alert('分析失败', 'AI Provider 返回结果无法解析');
         setAnalyzing(false);

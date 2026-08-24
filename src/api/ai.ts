@@ -12,6 +12,7 @@ import { getDatabase } from '../database/db';
 import { SettingsRepository } from '../database/repositories/SettingsRepository';
 import { getLocalProviderById } from '../ai/providerStorage';
 import { analyzeImageWithProvider, analyzeReviewWithProvider, generateQuestionWithProvider, testProviderConnection } from '../ai/localAiClient';
+import { parseProviderJson } from '../ai/parseJson';
 
 /** 安全解析响应：非 JSON（如 HTML 错误页）时返回 null，不抛异常。 */
 async function safeParseJson(response: Response): Promise<unknown | null> {
@@ -166,7 +167,7 @@ export async function analyzeQuestion(
     }
     let visionResult: Record<string, unknown>;
     try {
-      visionResult = JSON.parse(local.content) as Record<string, unknown>;
+      visionResult = parseProviderJson(local.content) as Record<string, unknown>;
     } catch {
       return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
     }
@@ -201,7 +202,7 @@ export async function analyzeReview(
     }
     let analysisResult: Record<string, unknown>;
     try {
-      analysisResult = JSON.parse(local.content) as Record<string, unknown>;
+      analysisResult = parseProviderJson(local.content) as Record<string, unknown>;
     } catch {
       return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
     }
@@ -258,7 +259,7 @@ export async function generateQuestion(input: {
     }
     let question: GeneratedQuestion;
     try {
-      question = JSON.parse(local.content) as GeneratedQuestion;
+      question = parseProviderJson(local.content) as GeneratedQuestion;
     } catch {
       return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
     }
