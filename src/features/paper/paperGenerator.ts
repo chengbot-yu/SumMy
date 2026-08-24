@@ -255,7 +255,8 @@ export async function generatePaper(
       let raw: unknown;
       try {
         raw = parseProviderJson(gen.content);
-      } catch {
+      } catch (err) {
+        console.log('[ExamAI] parse error', err instanceof Error ? err.message : String(err));
         throw new PaperGenerationError('AI返回格式无法解析，请检查模型输出格式');
       }
 
