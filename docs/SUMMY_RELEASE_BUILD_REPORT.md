@@ -6,55 +6,55 @@
 - Java：OpenJDK 17.0.20
 - Android SDK：`%LOCALAPPDATA%\Android\Sdk`
 - 项目：Expo SDK 57 / React Native 0.86.2
-- 构建方式：本地 Gradle `assembleRelease`
+- 构建方式：短路径副本 `E:\SumMy` + 本地 Gradle `assembleRelease`
 
 ## 2. 构建命令
 
 ```bash
-cd android
+# 复制到短路径
+robocopy E:\dsh\proj E:\SumMy /E /XD node_modules .git android\app\build android\app\.cxx
+
+# 安装依赖
+cd E:\SumMy
+npm install
+npm install @expo/vector-icons
+
+# 验证
+npm run typecheck
+
+# 清理并构建
+cd E:\SumMy\android
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat clean --no-daemon
+Remove-Item -Recurse -Force android\app\.cxx, android\app\build, android\build
 .\gradlew.bat assembleRelease --no-daemon
 ```
 
 ## 3. 输出文件位置
 
-- 未生成 APK / AAB。
-- 构建在 CMake/ninja 阶段失败。
+- APK：`E:\SumMy\android\app\build\outputs\apk\release\app-release.apk`
+- 文件大小：约 112 MB
+- 构建耗时：约 5 分 55 秒
 
 ## 4. Build 状态
 
-**FAILED**
+**SUCCESS**
 
-失败信息：
-
-```text
-ninja: error: manifest 'build.ninja' still dirty after 100 tries
-BUILD FAILED in 2m 21s
-```
-
-伴随大量 CMake 警告：
-
-```text
-The object file directory ... has 200/205 characters.
-The maximum full path to an object file is 250 characters.
-This build may not work correctly.
-```
-
-原因：项目位于 `E:\dsh\proj`，且使用 pnpm 的深层 `node_modules/.pnpm/...` 路径，导致 Android CMake/ninja 在 Windows 下遇到路径长度与 manifest 写入问题。
+- 解决方式：将项目复制到短路径 `E:\SumMy`，使用 npm 扁平 `node_modules`，避免 pnpm 深层路径导致 CMake/ninja manifest 问题。
+- `npm run typecheck`：通过。
+- Gradle `assembleRelease`：BUILD SUCCESSFUL。
 
 ## 5. 真机安装测试结果
 
-- 未执行：没有可安装的 Release APK。
+- 未执行：构建完成时 ADB 未检测到真机。
+- APK 已生成，可直接安装测试。
 
 ## 6. 已知问题
 
-1. Android Release 本地构建在 Windows + pnpm 长路径下失败。
-2. 建议改用：
-   - EAS Build（云构建），或
-   - 将项目复制到更短路径（如 `C:\proj`）后重新构建，或
-   - 调整 Gradle/CMake 输出目录以缩短路径。
-3. App 显示名称已配置为 `SumMy`（`app.json` + Android `strings.xml`），已提交 `app.json` 变更。
+1. 真机安装验证未执行（设备未连接）。
+2. 未生成 AAB（本次目标为 APK）。
+3. App 显示名称：`SumMy`。
 
 ## 7. 结论
 
-**RELEASE BUILD FAILED — 当前无法生成正式 APK/AAB。**
+**RELEASE BUILD SUCCESS**
