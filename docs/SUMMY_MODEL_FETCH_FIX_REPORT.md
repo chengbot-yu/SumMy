@@ -83,8 +83,16 @@ POST /api/ai/providers/fetch-models
 - 未在真机 UI 手动输入 Key 操作，但后端真实 API 链路已验证成功。
 - `npm run typecheck`：通过
 
-## 7. 结论
+## 7. Mobile UI Verification
+
+- 尝试构建 Debug APK 进行真机 UI 验证。
+- 构建失败：`磁盘空间不足` + CMake/ninja 错误（环境问题，非代码问题）。
+- 因此未能在真机 UI 手动输入 API Key 完成“获取模型列表”操作。
+- 后端真实 API 链路已验证成功（见上一节）。
+
+## 8. 结论
 
 - 后端模型获取 API 已补齐
 - 真实 API 可获取模型列表
 - 错误展示不再出现 `无法获取模型列表：无法获取模型列表` 的重复文案
+- 真机 UI 操作验证待磁盘空间恢复后补做
