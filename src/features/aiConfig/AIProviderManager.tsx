@@ -76,6 +76,8 @@ export default function AIProviderManager() {
   const [visionModel, setVisionModel] = useState<string>('');
   const [analysisProviderId, setAnalysisProviderId] = useState<string>('');
   const [analysisModel, setAnalysisModel] = useState<string>('');
+  const [examProviderId, setExamProviderId] = useState<string>('');
+  const [examModel, setExamModel] = useState<string>('');
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [modelsError, setModelsError] = useState('');
@@ -162,13 +164,15 @@ export default function AIProviderManager() {
       setProviders(list.map((p) => ({ ...p, enabled: true })));
       const db = await getDatabase();
       const repo = new SettingsRepository(db);
-      const [savedProviderId, savedModel, visionPid, visionModel, analysisPid, analysisModel] = await Promise.all([
+      const [savedProviderId, savedModel, visionPid, visionModel, analysisPid, analysisModel, examPid, examModel] = await Promise.all([
         repo.get('ai_selected_provider_id'),
         repo.get('ai_selected_model'),
         repo.get('ai_vision_provider_id'),
         repo.get('ai_vision_model'),
         repo.get('ai_analysis_provider_id'),
         repo.get('ai_analysis_model'),
+        repo.get('ai_exam_provider_id'),
+        repo.get('ai_exam_model'),
       ]);
       if (savedProviderId) setSelectedProviderId(savedProviderId);
       if (savedModel) setSelectedModel(savedModel);
@@ -176,6 +180,8 @@ export default function AIProviderManager() {
       if (visionModel) setVisionModel(visionModel);
       if (analysisPid) setAnalysisProviderId(analysisPid);
       if (analysisModel) setAnalysisModel(analysisModel);
+      if (examPid) setExamProviderId(examPid);
+      if (examModel) setExamModel(examModel);
       if (!savedProviderId && list.length > 0) {
         setSelectedProviderId(list[0].id);
         setSelectedModel(list[0].models[0] ?? '');
@@ -272,7 +278,8 @@ export default function AIProviderManager() {
             }
             const shouldClearVision = visionProviderId === id;
             const shouldClearAnalysis = analysisProviderId === id;
-            if (selectedProviderId === id || shouldClearVision || shouldClearAnalysis) {
+            const shouldClearExam = examProviderId === id;
+            if (selectedProviderId === id || shouldClearVision || shouldClearAnalysis || shouldClearExam) {
               if (selectedProviderId === id) {
                 setSelectedProviderId('');
                 setSelectedModel('');
@@ -284,6 +291,10 @@ export default function AIProviderManager() {
               if (shouldClearAnalysis) {
                 setAnalysisProviderId('');
                 setAnalysisModel('');
+              }
+              if (shouldClearExam) {
+                setExamProviderId('');
+                setExamModel('');
               }
               try {
                 const db = await getDatabase();
@@ -299,6 +310,10 @@ export default function AIProviderManager() {
                 if (shouldClearAnalysis) {
                   await repo.remove('ai_analysis_provider_id');
                   await repo.remove('ai_analysis_model');
+                }
+                if (shouldClearExam) {
+                  await repo.remove('ai_exam_provider_id');
+                  await repo.remove('ai_exam_model');
                 }
               } catch {
                 // 清理失败不影响删除结果
@@ -319,6 +334,8 @@ export default function AIProviderManager() {
     const effVisionModel = visionModel || selectedModel;
     const effAnalysisProviderId = analysisProviderId || selectedProviderId;
     const effAnalysisModel = analysisModel || selectedModel;
+    const effExamProviderId = examProviderId || analysisProviderId || selectedProviderId;
+    const effExamModel = examModel || analysisModel || selectedModel;
 
     if (effVisionProviderId && effVisionModel && isVisionUnsupported(effVisionModel)) {
       showToast('当前模型不支持图片识别，请选择支持 Vision 的模型');
@@ -336,6 +353,10 @@ export default function AIProviderManager() {
         await repo.set('ai_analysis_provider_id', effAnalysisProviderId);
         await repo.set('ai_analysis_model', effAnalysisModel);
       }
+      if (effExamProviderId && effExamModel) {
+        await repo.set('ai_exam_provider_id', effExamProviderId);
+        await repo.set('ai_exam_model', effExamModel);
+      }
       if (selectedProviderId && selectedModel) {
         await repo.set('ai_selected_provider_id', selectedProviderId);
         await repo.set('ai_selected_model', selectedModel);
@@ -343,7 +364,8 @@ export default function AIProviderManager() {
 
       const visionText = effVisionProviderId ? `${effVisionProviderId}/${effVisionModel}` : '未配置';
       const analysisText = effAnalysisProviderId ? `${effAnalysisProviderId}/${effAnalysisModel}` : '未配置';
-      showToast(`Vision: ${visionText}\nAnalysis: ${analysisText}`);
+      const examText = effExamProviderId ? `${effExamProviderId}/${effExamModel}` : '未配置';
+      showToast(`Vision: ${visionText}\nAnalysis: ${analysisText}\nExam: ${examText}`);
     } catch {
       showToast('保存失败：无法写入本地配置');
     }
@@ -510,6 +532,42 @@ export default function AIProviderManager() {
           ) : null}
         </View>
 
+        <View style={styles.glassCard}>
+          <Text style={styles.pipelineTitle}>EXAM GENERATION PIPELINE</Text>
+          <Text style={styles.pipelineHint}>需要支持文本生成和 JSON 输出</Text>
+          {providers.map((p) => {
+            const active = examProviderId === p.id;
+            return (
+              <Pressable
+                key={`e-${p.id}`}
+                style={[styles.pipelineRow, active && styles.pipelineRowActive]}
+                onPress={() => {
+                  setExamProviderId(p.id);
+                  setExamModel(p.models[0] ?? '');
+                }}
+              >
+                <Text style={styles.pipelineName}>{p.name}</Text>
+                <Text style={styles.pipelineStatus}>{active ? 'ACTIVE' : 'IDLE'}</Text>
+              </Pressable>
+            );
+          })}
+          {examProviderId ? (
+            <View style={styles.modelList}>
+              {(providers.find((p) => p.id === examProviderId)?.models ?? []).map((m) => (
+                <Pressable
+                  key={`em-${m}`}
+                  style={[styles.modelOption, examModel === m && styles.modelOptionActive]}
+                  onPress={() => setExamModel(m)}
+                >
+                  <Text style={examModel === m ? styles.modelTextActive : styles.modelText}>
+                    {examModel === m ? '[x]' : '[ ]'} {m} {getModelTags(m).length ? `[${getModelTags(m).join('] [')}]` : ''}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
         <AnimatedPressable style={styles.addToggle} onPress={toggleAdd}>
           <Text style={styles.addToggleText}>{showAdd ? '− COLLAPSE PROVIDER SETUP' : '+ ADD AI PROVIDER'}</Text>
         </AnimatedPressable>
@@ -661,6 +719,7 @@ const createStyles = (theme: ThemeColors) =>
   sectionKicker: { color: theme.textSecondary, fontSize: 11, letterSpacing: 2 },
   sectionTitle: { color: theme.text, fontSize: 16, fontWeight: '700', marginTop: 2 },
   pipelineTitle: { color: theme.text, fontSize: 12, letterSpacing: 1.5, fontWeight: '700', marginBottom: 10 },
+  pipelineHint: { color: theme.textMuted, fontSize: 11, marginBottom: 8 },
   pipelineRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

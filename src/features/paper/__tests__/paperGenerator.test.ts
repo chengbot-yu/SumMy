@@ -72,6 +72,7 @@ function makeDeps(overrides: Partial<{
     }),
     getFirstAsync: jest.fn().mockImplementation(async (sql: string, key: string) => {
       if (key === 'ai_selected_provider_id') return { value: 'p1' };
+      if (key === 'ai_exam_model') return { value: 'exam-model' };
       if (key === 'ai_analysis_model') return { value: 'qwen3.7-max' };
       if (key === 'ai_selected_model') return { value: 'qwen3.7-max' };
       return null;
@@ -273,7 +274,7 @@ describe('paperGenerator —— 规则组卷引擎', () => {
 
     const providerArg = (generateQuestionWithProvider as jest.Mock).mock.calls[0][0];
     const input = (generateQuestionWithProvider as jest.Mock).mock.calls[0][1];
-    expect(providerArg.models).toEqual(['qwen3.7-max']);
+    expect(providerArg.models).toEqual(['exam-model']);
     expect(input.sourceQuestion).toContain('求最小值');
     expect(input.questionType).toBe('calculation');
     expect(input.knowledgePoint).toBe('二次函数');

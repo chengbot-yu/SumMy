@@ -114,15 +114,16 @@ interface Candidate {
 
 async function getActiveProviderConfig(db: SQLiteDatabase) {
   const repo = new SettingsRepository(db);
-  const [providerId, analysisModel, selectedModel] = await Promise.all([
+  const [providerId, examModel, analysisModel, selectedModel] = await Promise.all([
     repo.get('ai_selected_provider_id'),
+    repo.get('ai_exam_model'),
     repo.get('ai_analysis_model'),
     repo.get('ai_selected_model'),
   ]);
   if (!providerId) return null;
   const provider = await getLocalProviderById(providerId);
   if (!provider) return null;
-  const model = analysisModel || selectedModel;
+  const model = examModel || analysisModel || selectedModel;
   if (!model) throw new PaperGenerationError('请先选择 AI 模型');
   return { ...provider, models: [model] };
 }
