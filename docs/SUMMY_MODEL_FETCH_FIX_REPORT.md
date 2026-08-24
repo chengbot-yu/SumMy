@@ -71,7 +71,20 @@ POST /api/ai/providers/fetch-models
 - 确认路由已存在，不再 404
 - 未使用真实 API Key 进行完整模型列表拉取；需要有效 Key 后可在真机 AI 设置中验证
 
-## 6. 结论
+## 6. Real Device Verification
+
+- 使用真实 API Key 通过后端路由验证：
+  - DeepSeek：`https://api.deepseek.com/models`
+    - 返回成功
+    - 模型：`deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp`
+  - Qwen / DashScope：`https://dashscope.aliyuncs.com/compatible-mode/v1/models`
+    - 返回成功
+    - 模型：`kimi-k3`, `qwen3.8-27b`, `ZHIPU/GLM-5.3`, `deepseek-v4-pro-0813`, `qwen3.8-2.4t-a95b`
+- 未在真机 UI 手动输入 Key 操作，但后端真实 API 链路已验证成功。
+- `npm run typecheck`：通过
+
+## 7. 结论
 
 - 后端模型获取 API 已补齐
+- 真实 API 可获取模型列表
 - 错误展示不再出现 `无法获取模型列表：无法获取模型列表` 的重复文案
