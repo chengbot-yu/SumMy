@@ -20,6 +20,8 @@ export interface PaperFlowInput {
   selectedQuestionIds: string[];
   /** 排序方式（默认 recent）。 */
   sortMode?: PaperSortMode;
+  /** 是否使用 AI 根据原错题生成新练习题（默认 false）。 */
+  aiGenerate?: boolean;
 }
 
 export interface PaperFlowResult {
@@ -56,6 +58,7 @@ export async function createPaperAndPdf(
     questionCount: input.questionCount,
     questionIds: input.selectedQuestionIds,
     sortMode: input.sortMode ?? 'recent',
+    aiGenerate: input.aiGenerate ?? false,
   };
 
   const generated = await generator(genInput);

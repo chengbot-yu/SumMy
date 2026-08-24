@@ -27,6 +27,9 @@ import type { SubjectId } from '../../core/subjects';
 import { isSubjectId } from '../../core/subjects';
 import { subjectDisplayName } from '../../core/subjectNames';
 import { getDatabase } from '../../database/db';
+import { SettingsRepository } from '../../database/repositories/SettingsRepository';
+import { getLocalProviderById } from '../../ai/providerStorage';
+import { generateQuestionWithProvider } from '../../ai/localAiClient';
 import { MistakeSelectionRepository, extractQuestionMaterial, type QuestionMaterial } from '../../database/repositories/MistakeSelectionRepository';
 import { PaperRepository, type PaperRecord } from '../../database/repositories/PaperRepository';
 import { PaperQuestionRepository, type PaperQuestionRecord, type PaperQuestionSnapshot } from '../../database/repositories/PaperQuestionRepository';
@@ -44,6 +47,8 @@ export interface GeneratePaperInput {
   /** 用户指定错题 id（优先使用；不足时从候选补充）。 */
   questionIds?: string[];
   sortMode?: PaperSortMode;
+  /** 使用 AI 根据原错题生成新练习题（默认 false）。 */
+  aiGenerate?: boolean;
 }
 
 export interface GeneratePaperResult {
@@ -102,6 +107,13 @@ function shuffle<T>(source: T[]): T[] {
 interface Candidate {
   row: WrongQuestionRow;
   sortKey: number;
+}
+
+async function getActiveProviderConfig(db: SQLiteDatabase) {
+  const repo = new SettingsRepository(db);
+  const providerId = await repo.get('ai_selected_provider_id');
+  if (!providerId) return null;
+  return getLocalProviderById(providerId);
 }
 
 /**
@@ -185,21 +197,65 @@ export async function generatePaper(
   // ── 4. 数量截断 + snapshot 构建（含图片引用）──
   const finalRows = ordered.slice(0, input.questionCount);
   const items: Array<{ wrongQuestionId: string; snapshot: PaperQuestionSnapshot }> = [];
-  for (const { row } of finalRows) {
-    const images = await imageRepo.listByQuestion(row.id);
-    const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
-    items.push({
-      wrongQuestionId: row.id,
-      snapshot: {
-        questionText: material.questionText,
-        options: material.options,
-        image: material.images[0] ?? null,
-        answer: material.correctAnswer,
-        knowledgePoints: material.knowledgePoints,
-        difficulty: material.difficulty,
-        ...(material.formulaText ? { formulaText: material.formulaText } : {}),
-      },
-    });
+  if (input.aiGenerate) {
+    const provider = await getActiveProviderConfig(db);
+    if (!provider) {
+      throw new PaperGenerationError('请先配置并选择 AI Provider，才能使用 AI 生成新题');
+    }
+    for (const { row } of finalRows) {
+      const images = await imageRepo.listByQuestion(row.id);
+      const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
+      const gen = await generateQuestionWithProvider(provider, {
+        subjectId: row.subject_id,
+        knowledgePoint: material.knowledgePoints[0] ?? '',
+        sourceQuestion: material.questionText,
+      });
+      if (!gen.success || !gen.content) {
+        throw new PaperGenerationError(`AI 生成题目失败: ${gen.error ?? '未知错误'}`);
+      }
+      let generated: {
+        questionText?: string;
+        options?: Array<{ label?: string; text?: string }>;
+        answer?: string;
+        difficulty?: number;
+      };
+      try {
+        generated = JSON.parse(gen.content) as typeof generated;
+      } catch {
+        throw new PaperGenerationError('AI 生成题目返回内容无法解析');
+      }
+      if (!generated.questionText) {
+        throw new PaperGenerationError('AI 生成题目缺少题干');
+      }
+      items.push({
+        wrongQuestionId: row.id,
+        snapshot: {
+          questionText: generated.questionText,
+          options: (generated.options ?? []).filter((o): o is { label: string; text: string } => typeof o.label === 'string' && typeof o.text === 'string'),
+          image: null,
+          answer: generated.answer ?? material.correctAnswer,
+          knowledgePoints: material.knowledgePoints,
+          difficulty: typeof generated.difficulty === 'number' ? generated.difficulty : material.difficulty,
+        },
+      });
+    }
+  } else {
+    for (const { row } of finalRows) {
+      const images = await imageRepo.listByQuestion(row.id);
+      const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
+      items.push({
+        wrongQuestionId: row.id,
+        snapshot: {
+          questionText: material.questionText,
+          options: material.options,
+          image: material.images[0] ?? null,
+          answer: material.correctAnswer,
+          knowledgePoints: material.knowledgePoints,
+          difficulty: material.difficulty,
+          ...(material.formulaText ? { formulaText: material.formulaText } : {}),
+        },
+      });
+    }
   }
 
   // ── 5. 创建 paper + 写入 paper_questions（事务：失败不产生半成品）──

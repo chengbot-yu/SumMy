@@ -94,6 +94,7 @@ describe('2/3. 参数传递与调用 paperGenerator', () => {
       questionCount: 10,
       questionIds: ['wq-1', 'wq-2'],
       sortMode: 'recent',
+      aiGenerate: false,
     });
   });
 
