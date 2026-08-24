@@ -233,7 +233,17 @@ export async function generatePaper(
       const rawPreview = gen.content
         .slice(0, 200)
         .replace(/(questionText|question|title|answer|solution|correctAnswer)["']?\s*[:=]\s*["'][^"']*/gi, '$1: "<hidden>"');
+      const rawTail = gen.content
+        .slice(-120)
+        .replace(/(questionText|question|title|answer|solution|correctAnswer)["']?\s*[:=]\s*["'][^"']*/gi, '$1: "<hidden>"');
       console.log('[ExamAI] raw', JSON.stringify({ length: gen.content.length, preview: rawPreview }));
+      console.log('[ExamAI] raw shape', JSON.stringify({
+        hasBrace: gen.content.includes('{'),
+        firstBrace: gen.content.indexOf('{'),
+        lastBrace: gen.content.lastIndexOf('}'),
+        hasFence: gen.content.includes('```'),
+        tail: rawTail,
+      }));
 
       // 开发诊断：parser 入口信息
       console.log('[ExamAI] parser entry', JSON.stringify({
