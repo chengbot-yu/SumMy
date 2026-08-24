@@ -50,7 +50,7 @@ export default function Navigation() {
   return (
     <SafeAreaProvider>
       <NavigationContainer>
-        <RootStack.Navigator screenOptions={{ headerShown: false }}>
+        <RootStack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
           <RootStack.Screen name="MainTabs" component={MainTabs} />
           <RootStack.Screen
             name="Search"

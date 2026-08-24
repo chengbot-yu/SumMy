@@ -3,7 +3,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,9 +66,12 @@ export default function SearchScreen() {
           {keyword || '搜索'}
         </Text>
       </View>
-      <Text style={[styles.count, typography.caption]}>
-        {loading ? '搜索中…' : `匹配 ${items.length} 条`}
-      </Text>
+      <View style={styles.countRow}>
+        {loading ? <ActivityIndicator size="small" color={theme.primary} /> : null}
+        <Text style={[styles.count, typography.caption]}>
+          {loading ? '搜索中…' : `匹配 ${items.length} 条`}
+        </Text>
+      </View>
       <ScrollView contentContainerStyle={styles.listContent}>
         {items.length === 0 && !loading ? (
           <View style={styles.empty}>
@@ -120,7 +123,8 @@ function createStyles(theme: ReturnType<typeof useTheme>['theme']) {
       paddingTop: 12,
     },
     headerText: { flex: 1, color: theme.text },
-    count: { paddingHorizontal: 20, paddingTop: 4, color: theme.textSecondary },
+    countRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingTop: 4 },
+    count: { color: theme.textSecondary },
     listContent: { padding: 20, gap: 12 },
     card: { padding: 16 },
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
