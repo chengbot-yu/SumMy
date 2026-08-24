@@ -1,0 +1,680 @@
+/**
+ * src/features/aiConfig/AIProviderManager.tsx —— Phase 15.0
+ * AI Provider 配置中心：Glass UI / 未来主义 / 响应式。
+ */
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { GlassCard } from '../../components/GlassCard';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { StatusBadge } from '../../components/StatusBadge';
+import { typography } from '../../theme/glass';
+import { useTheme } from '../../theme/ThemeContext';
+import type { ThemeColors } from '../../theme/theme';
+import { API_BASE_URL } from '../../api/config';
+import { getDatabase } from '../../database/db';
+import { SettingsRepository } from '../../database/repositories/SettingsRepository';
+
+export interface SafeAIProvider {
+  id: string;
+  name: string;
+  baseUrl: string;
+  models: string[];
+  enabled: boolean;
+  apiKeyMasked: string;
+}
+
+const MODEL_CAPABILITY_TAGS: Record<string, string[]> = {
+  'kimi-k2.6': ['Vision', 'Reasoning', 'Tools'],
+  'kimi-k2.5': ['Vision', 'Reasoning', 'Tools'],
+  'qwen3.7-max': ['Vision', 'Reasoning', 'Tools'],
+  'seed-2.1-turbo': ['Vision', 'Reasoning', 'Tools'],
+  'qwen3.7-flash': ['Vision', 'Reasoning'],
+  'seed-2.1-pro': ['Text Only'],
+  'deepseek-chat': ['Text Only', 'Tools'],
+  'deepseek-reasoner': ['Text Only', 'Reasoning'],
+};
+
+function getModelTags(model: string): string[] {
+  return MODEL_CAPABILITY_TAGS[model] ?? [];
+}
+
+const VISION_UNSUPPORTED_MODELS = new Set(['seed-2.1-pro', 'deepseek-chat', 'deepseek-reasoner']);
+
+function isVisionUnsupported(model: string): boolean {
+  return VISION_UNSUPPORTED_MODELS.has(model);
+}
+
+export default function AIProviderManager() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const [providers, setProviders] = useState<SafeAIProvider[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [models, setModels] = useState('');
+  const [selectedProviderId, setSelectedProviderId] = useState<string>('');
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [visionProviderId, setVisionProviderId] = useState<string>('');
+  const [visionModel, setVisionModel] = useState<string>('');
+  const [analysisProviderId, setAnalysisProviderId] = useState<string>('');
+  const [analysisModel, setAnalysisModel] = useState<string>('');
+  const [fetchedModels, setFetchedModels] = useState<string[]>([]);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [modelsError, setModelsError] = useState('');
+  const [newModel, setNewModel] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+
+  const enterAnim = useRef(new Animated.Value(0)).current;
+  const floatAnims = useRef<Animated.Value[]>([]).current;
+  const revealAnims = useRef<Animated.Value[]>([]).current;
+  const addAnim = useRef(new Animated.Value(0)).current;
+  const loopsRef = useRef<Animated.CompositeAnimation[]>([]);
+
+  useEffect(() => {
+    Animated.timing(enterAnim, { toValue: 1, duration: 520, useNativeDriver: true }).start();
+  }, [enterAnim]);
+
+  useEffect(() => {
+    while (floatAnims.length < providers.length) {
+      const anim = new Animated.Value(0);
+      floatAnims.push(anim);
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration: 1800, useNativeDriver: true }),
+          Animated.timing(anim, { toValue: 0, duration: 1800, useNativeDriver: true }),
+        ]),
+      );
+      loopsRef.current.push(loop);
+      loop.start();
+    }
+    return () => {
+      loopsRef.current.forEach((l) => l.stop());
+      loopsRef.current = [];
+    };
+  }, [providers.length, floatAnims]);
+
+  useEffect(() => {
+    revealAnims.length = 0;
+    providers.forEach((_, i) => {
+      const v = new Animated.Value(0);
+      revealAnims.push(v);
+    });
+    if (revealAnims.length > 0) {
+      Animated.stagger(
+        80,
+        revealAnims.map((v) => Animated.timing(v, { toValue: 1, duration: 420, useNativeDriver: true })),
+      ).start();
+    }
+  }, [providers.length, revealAnims]);
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/ai/providers`);
+      const json = (await res.json()) as { data?: SafeAIProvider[] };
+      const list = json.data ?? [];
+      setProviders(list);
+      const db = await getDatabase();
+      const repo = new SettingsRepository(db);
+      const [savedProviderId, savedModel, visionPid, visionModel, analysisPid, analysisModel] = await Promise.all([
+        repo.get('ai_selected_provider_id'),
+        repo.get('ai_selected_model'),
+        repo.get('ai_vision_provider_id'),
+        repo.get('ai_vision_model'),
+        repo.get('ai_analysis_provider_id'),
+        repo.get('ai_analysis_model'),
+      ]);
+      if (savedProviderId) setSelectedProviderId(savedProviderId);
+      if (savedModel) setSelectedModel(savedModel);
+      if (visionPid) setVisionProviderId(visionPid);
+      if (visionModel) setVisionModel(visionModel);
+      if (analysisPid) setAnalysisProviderId(analysisPid);
+      if (analysisModel) setAnalysisModel(analysisModel);
+      if (!savedProviderId && list.length > 0) {
+        setSelectedProviderId(list[0].id);
+        setSelectedModel(list[0].models[0] ?? '');
+      }
+    } catch {
+      // 服务器不可用时保持现状
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFetchModels = async () => {
+    if (!baseUrl.trim() || !apiKey.trim()) {
+      Alert.alert('信息不完整', '请先填写 API Base URL 和 API Key');
+      return;
+    }
+    setFetchingModels(true);
+    setModelsError('');
+    setFetchedModels([]);
+    setNewModel('');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/ai/providers/fetch-models`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey }),
+        signal: controller.signal,
+      });
+      const json = (await res.json()) as { success?: boolean; data?: { models?: string[] }; error?: { message?: string } };
+      if (!json.success || !json.data) {
+        setModelsError(json.error?.message ?? '无法获取模型列表');
+        return;
+      }
+      const list = json.data.models ?? [];
+      setFetchedModels(list);
+      if (list.length > 0) {
+        setNewModel(list[0]);
+        setModels(list[0]);
+      }
+    } catch (err) {
+      const msg = err instanceof Error && err.name === 'AbortError' ? '获取模型列表超时' : '网络连接异常，无法获取模型列表';
+      setModelsError(msg);
+      setFetchedModels([]);
+      setNewModel('');
+    } finally {
+      clearTimeout(timer);
+      setFetchingModels(false);
+    }
+  };
+
+  const handleAddProvider = async () => {
+    if (!name.trim() || !baseUrl.trim() || !apiKey.trim()) {
+      Alert.alert('信息不完整', '请填写名称、API Base URL 和 API Key');
+      return;
+    }
+    const modelList = newModel
+      ? [newModel]
+      : models
+          .split(',')
+          .map((m) => m.trim())
+          .filter((m) => m.length > 0);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/ai/providers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), baseUrl: baseUrl.trim(), apiKey, models: modelList }),
+        signal: controller.signal,
+      });
+      const json = (await res.json()) as { success?: boolean; error?: { message?: string } };
+      if (!json.success) {
+        Alert.alert('添加失败', json.error?.message ?? '未知错误');
+        return;
+      }
+      setName('');
+      setBaseUrl('');
+      setApiKey('');
+      setModels('');
+      setNewModel('');
+      setFetchedModels([]);
+      setModelsError('');
+      setShowAdd(false);
+      await refresh();
+    } catch (err) {
+      const msg = err instanceof Error && err.name === 'AbortError' ? '添加超时，请重试' : '网络连接异常';
+      Alert.alert('添加失败', msg);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const handleDeleteProvider = async (id: string) => {
+    Alert.alert('删除 Provider', '确定删除该 Provider？删除后无法恢复。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '删除',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const res = await fetch(`${API_BASE_URL}/api/ai/providers/${id}`, { method: 'DELETE' });
+            const json = (await res.json()) as { success?: boolean };
+            if (!json.success) {
+              Alert.alert('删除失败', 'Provider 不存在');
+              return;
+            }
+            if (selectedProviderId === id) {
+              setSelectedProviderId('');
+              setSelectedModel('');
+              try {
+                const db = await getDatabase();
+                const repo = new SettingsRepository(db);
+                await repo.remove('ai_selected_provider_id');
+                await repo.remove('ai_selected_model');
+              } catch {
+                // 清理失败不影响删除结果
+              }
+            }
+            await refresh();
+          } catch {
+            Alert.alert('删除失败', '网络连接异常');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleSaveSelection = async () => {
+    if (visionProviderId && visionModel && isVisionUnsupported(visionModel)) {
+      Alert.alert('无法保存', '当前模型不支持图片识别，请选择支持 Vision 的模型');
+      return;
+    }
+    try {
+      const db = await getDatabase();
+      const repo = new SettingsRepository(db);
+
+      if (visionProviderId && visionModel) {
+        await repo.set('ai_vision_provider_id', visionProviderId);
+        await repo.set('ai_vision_model', visionModel);
+      }
+      if (analysisProviderId && analysisModel) {
+        await repo.set('ai_analysis_provider_id', analysisProviderId);
+        await repo.set('ai_analysis_model', analysisModel);
+      }
+      if (selectedProviderId && selectedModel) {
+        await repo.set('ai_selected_provider_id', selectedProviderId);
+        await repo.set('ai_selected_model', selectedModel);
+      }
+
+      const visionText = visionProviderId ? `${visionProviderId}/${visionModel}` : '未配置';
+      const analysisText = analysisProviderId ? `${analysisProviderId}/${analysisModel}` : '未配置';
+      Alert.alert('已保存', `Vision: ${visionText}\nAnalysis: ${analysisText}`);
+    } catch {
+      Alert.alert('保存失败', '无法写入本地配置');
+    }
+  };
+
+  const toggleAdd = () => {
+    const next = !showAdd;
+    setShowAdd(next);
+    Animated.timing(addAnim, { toValue: next ? 1 : 0, duration: 260, useNativeDriver: false }).start();
+  };
+
+  const enterStyle = {
+    opacity: enterAnim,
+    transform: [
+      {
+        translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }),
+      },
+    ],
+  };
+
+  return (
+    <View style={styles.safe}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View style={[styles.hero, enterStyle]}>
+          <Text style={styles.heroKicker}>AI CORE</Text>
+          <Text style={styles.heroTitle}>Provider Control Center</Text>
+          <Text style={styles.heroMeta}>{loading ? 'SYNCING PROVIDERS…' : `${providers.length} PROVIDERS CONNECTED`}</Text>
+        </Animated.View>
+
+        {providers.map((p, idx) => {
+          const active = selectedProviderId === p.id;
+          const floatY = floatAnims[idx]?.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, -4],
+          }) ?? 0;
+          const reveal = revealAnims[idx];
+          return (
+            <Animated.View
+              key={p.id}
+              style={[
+                styles.glassCard,
+                active && styles.activeCard,
+                {
+                  opacity: reveal ?? 1,
+                  transform: [
+                    { translateY: reveal ? reveal.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) : 0 },
+                    { translateY: floatY },
+                    { scale: reveal ? reveal.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) : 1 },
+                  ],
+                },
+              ]}
+            >
+              <View style={styles.cardHeader}>
+                <View style={styles.cardTitleWrap}>
+                  <View style={[styles.statusDot, active && styles.statusDotActive]} />
+                  <Text style={styles.cardTitle}>{p.name}</Text>
+                </View>
+                <Pressable style={styles.deleteIcon} onPress={() => handleDeleteProvider(p.id)} hitSlop={8}>
+                  <Text style={styles.deleteIconText}>✕</Text>
+                </Pressable>
+              </View>
+              <View style={{ marginTop: 8 }}>
+                <StatusBadge label={active ? 'ACTIVE' : 'STANDBY'} active={active} />
+              </View>
+              <Text style={styles.cardModel}>MODEL: {selectedProviderId === p.id && selectedModel ? selectedModel : p.models[0] ?? 'N/A'}</Text>
+              <Text style={styles.cardUrl} numberOfLines={1}>{p.baseUrl}</Text>
+              <AnimatedPressable
+                style={[styles.selectBtn, active && styles.selectBtnActive]}
+                onPress={() => {
+                  setSelectedProviderId(p.id);
+                  setSelectedModel(p.models[0] ?? '');
+                }}
+              >
+                <Text style={styles.selectBtnText}>{active ? 'ACTIVE' : 'SELECT'}</Text>
+              </AnimatedPressable>
+            </Animated.View>
+          );
+        })}
+
+        <View style={styles.sectionLabel}>
+          <Text style={styles.sectionKicker}>AI ROUTE SELECTOR</Text>
+          <Text style={styles.sectionTitle}>Vision / Analysis Pipelines</Text>
+        </View>
+
+        <View style={styles.glassCard}>
+          <Text style={styles.pipelineTitle}>VISION PIPELINE</Text>
+          {providers.map((p) => {
+            const active = visionProviderId === p.id;
+            return (
+              <Pressable
+                key={`v-${p.id}`}
+                style={[styles.pipelineRow, active && styles.pipelineRowActive]}
+                onPress={() => {
+                  setVisionProviderId(p.id);
+                  setVisionModel(p.models[0] ?? '');
+                }}
+              >
+                <Text style={styles.pipelineName}>{p.name}</Text>
+                <Text style={styles.pipelineStatus}>{active ? 'ACTIVE' : 'IDLE'}</Text>
+              </Pressable>
+            );
+          })}
+          {visionProviderId ? (
+            <View style={styles.modelList}>
+              {(providers.find((p) => p.id === visionProviderId)?.models ?? []).map((m) => (
+                <Pressable
+                  key={`vm-${m}`}
+                  style={[styles.modelOption, visionModel === m && styles.modelOptionActive]}
+                  onPress={() => setVisionModel(m)}
+                >
+                  <Text style={visionModel === m ? styles.modelTextActive : styles.modelText}>
+                    {visionModel === m ? '[x]' : '[ ]'} {m} {getModelTags(m).length ? `[${getModelTags(m).join('] [')}]` : ''}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.glassCard}>
+          <Text style={styles.pipelineTitle}>ANALYSIS PIPELINE</Text>
+          {providers.map((p) => {
+            const active = analysisProviderId === p.id;
+            return (
+              <Pressable
+                key={`a-${p.id}`}
+                style={[styles.pipelineRow, active && styles.pipelineRowActive]}
+                onPress={() => {
+                  setAnalysisProviderId(p.id);
+                  setAnalysisModel(p.models[0] ?? '');
+                }}
+              >
+                <Text style={styles.pipelineName}>{p.name}</Text>
+                <Text style={styles.pipelineStatus}>{active ? 'ACTIVE' : 'IDLE'}</Text>
+              </Pressable>
+            );
+          })}
+          {analysisProviderId ? (
+            <View style={styles.modelList}>
+              {(providers.find((p) => p.id === analysisProviderId)?.models ?? []).map((m) => (
+                <Pressable
+                  key={`am-${m}`}
+                  style={[styles.modelOption, analysisModel === m && styles.modelOptionActive]}
+                  onPress={() => setAnalysisModel(m)}
+                >
+                  <Text style={analysisModel === m ? styles.modelTextActive : styles.modelText}>
+                    {analysisModel === m ? '[x]' : '[ ]'} {m} {getModelTags(m).length ? `[${getModelTags(m).join('] [')}]` : ''}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <AnimatedPressable style={styles.addToggle} onPress={toggleAdd}>
+          <Text style={styles.addToggleText}>{showAdd ? '− COLLAPSE PROVIDER SETUP' : '+ ADD AI PROVIDER'}</Text>
+        </AnimatedPressable>
+
+        {showAdd ? (
+          <Animated.View style={[styles.glassCard, { opacity: addAnim }]}>
+            <Text style={styles.pipelineTitle}>INITIALIZE PROVIDER</Text>
+
+            <Text style={styles.label}>PROVIDER NAME</Text>
+            <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="DeepSeek / Qwen / Relay" placeholderTextColor={theme.textMuted} />
+
+            <Text style={styles.label}>API BASE URL</Text>
+            <TextInput
+              style={styles.input}
+              value={baseUrl}
+              onChangeText={(v) => {
+                setBaseUrl(v);
+                setFetchedModels([]);
+                setNewModel('');
+                setModelsError('');
+              }}
+              placeholder="https://api.example.com/v1"
+              placeholderTextColor={theme.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <Text style={styles.label}>API KEY</Text>
+            <TextInput
+              style={styles.input}
+              value={apiKey}
+              onChangeText={(v) => {
+                setApiKey(v);
+                setFetchedModels([]);
+                setNewModel('');
+                setModelsError('');
+              }}
+              placeholder="sk-••••••••••••••••"
+              placeholderTextColor={theme.textMuted}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <Text style={styles.label}>MODEL</Text>
+            <Pressable style={styles.fetchBtn} onPress={handleFetchModels} disabled={fetchingModels}>
+              <Text style={styles.fetchText}>{fetchingModels ? 'SYNCING…' : 'FETCH MODELS'}</Text>
+            </Pressable>
+            {modelsError ? <Text style={styles.errorText}>无法获取模型列表：{modelsError}</Text> : null}
+
+            {fetchedModels.length > 0 ? (
+              <View style={styles.modelList}>
+                {fetchedModels.map((m) => {
+                  const active = newModel === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      style={[styles.modelOption, active && styles.modelOptionActive]}
+                      onPress={() => {
+                        setNewModel(m);
+                        setModels(m);
+                      }}
+                    >
+                      <Text style={active ? styles.modelTextActive : styles.modelText}>{active ? '[x]' : '[ ]'} {m}</Text>
+                      {getModelTags(m).length > 0 ? (
+                        <Text style={styles.modelTag}>[{getModelTags(m).join('] [')}]</Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <TextInput
+                style={styles.input}
+                value={models}
+                onChangeText={(v) => {
+                  setModels(v);
+                  setNewModel('');
+                }}
+                placeholder="model-name"
+                placeholderTextColor={theme.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            )}
+
+            <AnimatedPressable style={styles.primaryBtn} onPress={handleAddProvider}>
+              <Text style={styles.primaryBtnText}>INITIALIZE PROVIDER</Text>
+            </AnimatedPressable>
+          </Animated.View>
+        ) : null}
+
+        <AnimatedPressable style={styles.saveBtn} onPress={handleSaveSelection}>
+          <Text style={styles.saveText}>SAVE ROUTING CONFIG</Text>
+        </AnimatedPressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+  safe: { flex: 1 },
+  scroll: { flex: 1 },
+  content: { padding: 20, paddingBottom: 48, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  background: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
+  orbit: { position: 'absolute', top: 30, right: -30, opacity: 0.18 },
+  orbitText: { color: theme.text, fontSize: 18, fontVariant: ['tabular-nums'] },
+  particle: { position: 'absolute', backgroundColor: theme.textSecondary, opacity: 0.4 },
+  hero: { marginBottom: 24 },
+  heroKicker: { color: theme.textSecondary, fontSize: 13, letterSpacing: 3, fontWeight: '700' },
+  heroTitle: { color: theme.text, fontSize: 26, fontWeight: '800', marginTop: 4 },
+  heroMeta: { color: theme.textMuted, fontSize: 12, marginTop: 8, letterSpacing: 1 },
+  glassCard: {
+    backgroundColor: 'transparent',
+    borderRadius: 24,
+    borderWidth: 0.5,
+    borderColor: theme.glassBorderSoft,
+    padding: 16,
+    marginBottom: 12,
+  },
+  activeCard: { borderColor: theme.text, shadowColor: theme.text },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.textMuted },
+  statusDotActive: { backgroundColor: theme.text },
+  cardTitle: { color: theme.text, fontSize: 17, fontWeight: '700' },
+  deleteIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.glassLight, alignItems: 'center', justifyContent: 'center' },
+  deleteIconText: { color: theme.danger, fontSize: 14, fontWeight: '700' },
+  cardMeta: { color: theme.textMuted, fontSize: 11, letterSpacing: 1, marginTop: 8 },
+  cardModel: { color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 4 },
+  cardUrl: { color: theme.textMuted, fontSize: 11, marginTop: 4 },
+  selectBtn: {
+    marginTop: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.glassBorderSoft,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  selectBtnActive: { borderColor: theme.text, backgroundColor: theme.glassLight },
+  selectBtnText: { color: theme.text, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  sectionLabel: { marginBottom: 14 },
+  sectionKicker: { color: theme.textSecondary, fontSize: 11, letterSpacing: 2 },
+  sectionTitle: { color: theme.text, fontSize: 16, fontWeight: '700', marginTop: 2 },
+  pipelineTitle: { color: theme.text, fontSize: 12, letterSpacing: 1.5, fontWeight: '700', marginBottom: 10 },
+  pipelineRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    marginBottom: 6,
+  },
+  pipelineRowActive: { backgroundColor: theme.glassLight },
+  pipelineName: { color: theme.text, fontSize: 14 },
+  pipelineStatus: { color: theme.textMuted, fontSize: 11, letterSpacing: 1 },
+  modelList: { marginTop: 6, borderRadius: 18, borderWidth: 1, borderColor: theme.glassBorderSoft, padding: 6 },
+  modelOption: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14 },
+  modelOptionActive: { backgroundColor: theme.glassLight },
+  modelText: { color: theme.textSecondary, fontSize: 13 },
+  modelTextActive: { color: theme.text, fontSize: 13, fontWeight: '600' },
+  modelTag: { color: theme.textMuted, fontSize: 11, marginTop: 2 },
+  addToggle: {
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderStyle: 'dashed',
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  addToggleText: { color: theme.textSecondary, fontSize: 13, fontWeight: '700', letterSpacing: 1 },
+  label: { color: theme.textMuted, fontSize: 11, letterSpacing: 1, marginBottom: 4, marginTop: 8 },
+  input: {
+    backgroundColor: theme.glassStrong,
+    borderWidth: 1,
+    borderColor: theme.glassBorder,
+    borderRadius: 18,
+    color: theme.text,
+    padding: 14,
+    fontSize: 14,
+    marginBottom: 8,
+  },
+  fetchBtn: {
+    backgroundColor: theme.glassLight,
+    borderRadius: 18,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  fetchText: { color: theme.text, fontWeight: '700', fontSize: 12, letterSpacing: 1 },
+  errorText: { color: theme.danger, fontSize: 12, marginBottom: 8 },
+  primaryBtn: {
+    backgroundColor: theme.glassStrong,
+    borderRadius: 24,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 8,
+    shadowColor: theme.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  primaryBtnText: { color: theme.text, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
+  saveBtn: {
+    backgroundColor: theme.glass,
+    borderWidth: 1,
+    borderColor: theme.glassBorder,
+    borderRadius: 28,
+    paddingVertical: 16,
+    alignItems: 'center',
+    shadowColor: theme.shadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  saveText: { color: theme.text, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
+});

@@ -8,6 +8,7 @@
  */
 
 import { API_BASE_URL } from './config';
+import type { AIModelConfig } from '../features/aiConfig/modelConfig';
 
 /** 安全解析响应：非 JSON（如 HTML 错误页）时返回 null，不抛异常。 */
 async function safeParseJson(response: Response): Promise<unknown | null> {
@@ -142,12 +143,16 @@ export interface AnalyzeResult {
 }
 
 /** 调用后端 AI 分析接口（Vision + DeepSeek）。 */
-export async function analyzeQuestion(imageBase64: string, subjectName: string): Promise<AnalyzeResult> {
+export async function analyzeQuestion(
+  imageBase64: string,
+  subjectName: string,
+  imageConfig?: AIModelConfig | null,
+): Promise<AnalyzeResult> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/ai/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64, subjectName }),
+      body: JSON.stringify({ imageBase64, subjectName, imageConfig }),
     });
     const data = await safeParseJson(response);
     if (!data) {

@@ -1,20 +1,19 @@
 /**
- * theme/colors.ts —— 基础主题（简洁、清晰、适合学生长期使用）。
- * 安全区/刘海适配由 react-native-safe-area-context 统一处理。
+ * theme/colors.ts —— Apple Style Frosted Glass Light Theme（Phase 16.0）。
  */
 export const COLORS = {
-  primary: '#2E6BE6',
-  primarySoft: '#EAF1FE',
-  background: '#F5F6F8',
-  surface: '#FFFFFF',
-  text: '#1C1E21',
-  textSecondary: '#6A7076',
-  border: '#E3E5E8',
+  primary: '#1C1C1E',
+  primarySoft: 'rgba(0,0,0,0.06)',
+  background: '#F5F5F7',
+  surface: 'rgba(255,255,255,0.55)',
+  text: '#1C1C1E',
+  textSecondary: '#6E6E73',
+  border: 'rgba(255,255,255,0.9)',
   danger: '#E5484D',
   success: '#30A46C',
-  warning: '#FFB224',
-  tabActive: '#2E6BE6',
-  tabInactive: '#9AA0A6',
+  warning: '#F59E0B',
+  tabActive: '#1C1C1E',
+  tabInactive: '#8E8E93',
 } as const;
 
 export const SPACING = {

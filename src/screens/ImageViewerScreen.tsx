@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { GlassBackdrop } from '../components/GlassBackdrop';
 import { COLORS, SPACING } from '../theme/colors';
 
 type ImageViewerParamList = {
@@ -37,6 +38,7 @@ export default function ImageViewerScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <GlassBackdrop />
       {/* 顶部工具条 */}
       <View style={styles.toolbar}>
         <Text style={styles.title} numberOfLines={1}>{title ?? '图片查看'}</Text>
@@ -86,10 +88,12 @@ const styles = StyleSheet.create({
   },
   title: { color: '#FFF', fontSize: 15, flex: 1, marginRight: SPACING.sm },
   zoomBtn: {
-    backgroundColor: '#333',
-    borderRadius: 6,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
   zoomBtnText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
   scroll: { flex: 1, backgroundColor: '#000' },

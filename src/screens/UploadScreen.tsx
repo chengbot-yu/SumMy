@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   Image,
   Pressable,
@@ -11,7 +11,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
+import { GlassBackdrop } from '../components/GlassBackdrop';
+import { GlassCard } from '../components/GlassCard';
+import { AnimatedPressable } from '../components/AnimatedPressable';
+import { GlassToast } from '../components/GlassToast';
+import { typography } from '../theme/glass';
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/theme';
 import { SUBJECTS, type SubjectId } from '../core/subjects';
 import type { SelectedImage } from '../features/upload/types';
 import { appendImages, removeImageByUri, clearImages } from '../features/upload/imageSelection';
@@ -21,13 +28,55 @@ import { saveQuestions } from '../features/upload/saveQuestion';
 const PERMISSION_DENIED_MSG = '需要相册权限才能选择错题图片，请在系统设置中开启「照片」权限。';
 const CAMERA_PERM_DENIED_MSG = '需要相机权限才能拍摄错题，请在系统设置中开启「相机」权限。';
 
-/**
- * 上传 —— Phase 3：拍照 + 相册多选 + 科目选择 + 保存到数据库。
- */
+function AiScanAnimation() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createScanStyles(theme), [theme]);
+  const scan = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scan, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(scan, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scan]);
+
+  return (
+    <View style={styles.scanWrap}>
+      <View style={styles.scanRing}>
+        <Animated.View
+          style={[
+            styles.scanLine,
+            {
+              transform: [
+                { translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [-16, 16] }) },
+              ],
+            },
+          ]}
+        />
+        <Ionicons name="scan" size={40} color={theme.primary} />
+      </View>
+      <Text style={[styles.scanText, typography.caption]}>AI 正在识别…</Text>
+    </View>
+  );
+}
+
 export default function UploadScreen() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [images, setImages] = useState<SelectedImage[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<SubjectId | null>(null);
   const [busy, setBusy] = useState(false);
+  const [toastVisible, setToastVisible] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const enterAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(enterAnim, { toValue: 1, duration: 600, useNativeDriver: true }).start();
+  }, [enterAnim]);
 
   const handlePickResult = useCallback(
     (result: PickResult) => {
@@ -92,7 +141,6 @@ export default function UploadScreen() {
     setSelectedSubject(null);
   }, []);
 
-  /** 保存：复制图片 + 创建数据库记录。 */
   const handleSave = useCallback(async () => {
     if (images.length === 0) {
       Alert.alert('提示', '请先选择图片');
@@ -107,7 +155,8 @@ export default function UploadScreen() {
     try {
       const result = await saveQuestions(selectedSubject, images);
       if (result.success) {
-        Alert.alert('保存成功', `已保存 ${result.savedCount} 道错题到${SUBJECTS.find((s) => s.id === selectedSubject)?.name ?? ''}。`);
+        setToastMessage(`已保存 ${result.savedCount} 道错题`);
+        setToastVisible(true);
         setImages(clearImages());
         setSelectedSubject(null);
       } else {
@@ -129,42 +178,64 @@ export default function UploadScreen() {
           onPress={() => handleRemove(item.uri)}
           hitSlop={8}
         >
-          <Text style={styles.removeBtnText}>×</Text>
+          <Ionicons name="close" size={12} color={theme.text} />
         </Pressable>
       </View>
     ),
-    [handleRemove],
+    [handleRemove, theme],
   );
 
   const gridData = useMemo(() => images, [images]);
+  const heroStyle = {
+    opacity: enterAnim,
+    transform: [
+      { translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
+      { scale: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+    ],
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <View style={styles.content}>
-        <Text style={styles.title}>上传错题</Text>
-        <Text style={styles.subtitle}>支持拍照与相册多选，选择科目后保存。</Text>
+      <GlassBackdrop />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Animated.View style={heroStyle}>
+          <Text style={[styles.title, typography.headingLarge]}>拍照识题</Text>
+          <Text style={[styles.subtitle, typography.bodyMedium]}>AI 识别中心 · 拍照或相册多选</Text>
+        </Animated.View>
 
-        <View style={styles.actions}>
-          <Pressable
-            style={[styles.actionBtn, busy && styles.disabled]}
-            onPress={handleTakePhoto}
-            disabled={busy}
-          >
-            <Text style={styles.actionBtnText}>📷 拍照</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.actionBtn, busy && styles.disabled]}
-            onPress={handlePickLibrary}
-            disabled={busy}
-          >
-            <Text style={styles.actionBtnText}>🖼 相册（多选）</Text>
-          </Pressable>
-        </View>
+        <GlassCard style={{ padding: 24, alignItems: 'center', gap: 16 }}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="aperture" size={34} color={theme.primary} />
+          </View>
+          {busy ? (
+            <AiScanAnimation />
+          ) : (
+            <View style={styles.actionRow}>
+              <AnimatedPressable
+                style={[styles.actionBtn, busy && styles.disabled]}
+                onPress={handleTakePhoto}
+                disabled={busy}
+              >
+                <Ionicons name="camera" size={20} color={theme.text} />
+                <Text style={styles.actionBtnText}>拍照</Text>
+              </AnimatedPressable>
+              <AnimatedPressable
+                style={[styles.actionBtn, busy && styles.disabled]}
+                onPress={handlePickLibrary}
+                disabled={busy}
+              >
+                <Ionicons name="images" size={20} color={theme.text} />
+                <Text style={styles.actionBtnText}>相册多选</Text>
+              </AnimatedPressable>
+            </View>
+          )}
+          <Text style={[styles.helper, typography.caption]}>选择图片后选择科目并保存</Text>
+        </GlassCard>
 
         {images.length > 0 ? (
-          <View style={styles.previewBlock}>
+          <GlassCard style={{ padding: 16, gap: 12 }}>
             <View style={styles.previewHeader}>
-              <Text style={styles.previewTitle}>已选择 {images.length} 张</Text>
+              <Text style={[styles.previewTitle, typography.bodyLarge]}>已选择 {images.length} 张</Text>
               <Pressable onPress={handleClear} hitSlop={8}>
                 <Text style={styles.clearText}>清空</Text>
               </Pressable>
@@ -177,28 +248,20 @@ export default function UploadScreen() {
               numColumns={3}
               columnWrapperStyle={styles.row}
               style={styles.grid}
+              scrollEnabled={false}
             />
 
-            {/* 科目选择 */}
             <View style={styles.subjectBlock}>
-              <Text style={styles.subjectLabel}>选择科目：</Text>
+              <Text style={[styles.subjectLabel, typography.bodyMedium]}>选择科目：</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subjectScroll}>
                 {SUBJECTS.map((s) => (
                   <Pressable
                     key={s.id}
-                    style={[
-                      styles.subjectChip,
-                      selectedSubject === s.id && styles.subjectChipActive,
-                    ]}
+                    style={[styles.subjectChip, selectedSubject === s.id && styles.subjectChipActive]}
                     onPress={() => setSelectedSubject(s.id)}
                     disabled={busy}
                   >
-                    <Text
-                      style={[
-                        styles.subjectChipText,
-                        selectedSubject === s.id && styles.subjectChipTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.subjectChipText, selectedSubject === s.id && styles.subjectChipTextActive]}>
                       {s.name}
                     </Text>
                   </Pressable>
@@ -206,79 +269,96 @@ export default function UploadScreen() {
               </ScrollView>
             </View>
 
-            {/* 保存按钮 */}
-            <Pressable
-              style={[
-                styles.saveBtn,
-                (busy || !selectedSubject) && styles.disabled,
-              ]}
+            <AnimatedPressable
+              style={[styles.saveBtn, (busy || !selectedSubject) && styles.disabled]}
               onPress={handleSave}
               disabled={busy || !selectedSubject}
             >
-              {busy ? (
-                <ActivityIndicator color="#FFF" />
-              ) : (
-                <Text style={styles.saveBtnText}>
-                  保存错题（{images.length} 张）
-                </Text>
-              )}
-            </Pressable>
-          </View>
+              <Ionicons name="save" size={18} color={theme.text} />
+              <Text style={styles.saveBtnText}>保存错题（{images.length} 张）</Text>
+            </AnimatedPressable>
+          </GlassCard>
         ) : (
-          <Text style={styles.emptyHint}>还没有选择图片，点击上方按钮开始。</Text>
+          <Text style={[styles.emptyHint, typography.bodyMedium]}>还没有选择图片，点击上方按钮开始。</Text>
         )}
-      </View>
+      </ScrollView>
+      <GlassToast
+        visible={toastVisible}
+        message={toastMessage}
+        onHide={() => setToastVisible(false)}
+      />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  content: { flex: 1, padding: SPACING.md, gap: SPACING.md },
-  title: { fontSize: 26, fontWeight: '700', color: COLORS.text },
-  subtitle: { fontSize: 14, color: COLORS.textSecondary },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
-  actionBtn: {
-    flex: 1,
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
-  },
-  disabled: { opacity: 0.5 },
-  actionBtnText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
-  emptyHint: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.lg },
-  previewBlock: { flex: 1, gap: SPACING.sm },
-  previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  previewTitle: { fontSize: 15, fontWeight: '600', color: COLORS.text },
-  clearText: { color: COLORS.danger, fontSize: 14, fontWeight: '600' },
-  grid: { flexGrow: 0 },
-  row: { gap: SPACING.xs, marginBottom: SPACING.xs },
-  thumbWrap: {
-    flex: 1, aspectRatio: 1, borderRadius: 8, overflow: 'hidden',
-    backgroundColor: COLORS.border,
-  },
-  thumb: { width: '100%', height: '100%' },
-  removeBtn: {
-    position: 'absolute', top: 4, right: 4, width: 22, height: 22,
-    borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.65)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  removeBtnText: { color: '#FFF', fontSize: 15, lineHeight: 20 },
-  subjectBlock: { gap: SPACING.xs },
-  subjectLabel: { fontSize: 14, fontWeight: '600', color: COLORS.text },
-  subjectScroll: { flexGrow: 0 },
-  subjectChip: {
-    paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs + 2,
-    borderRadius: 16, backgroundColor: COLORS.surface,
-    borderWidth: 1, borderColor: COLORS.border, marginRight: SPACING.xs,
-  },
-  subjectChipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
-  subjectChipText: { fontSize: 14, color: COLORS.textSecondary },
-  subjectChipTextActive: { color: COLORS.primary, fontWeight: '600' },
-  saveBtn: {
-    backgroundColor: COLORS.success, borderRadius: 12,
-    paddingVertical: SPACING.md, alignItems: 'center',
-  },
-  saveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safe: { flex: 1, backgroundColor: theme.background },
+    scroll: { flex: 1 },
+    content: { padding: 20, paddingBottom: 120, maxWidth: 560, width: '100%', alignSelf: 'center', gap: 16 },
+    title: { color: theme.text },
+    subtitle: { color: theme.textSecondary, marginTop: 4 },
+    iconCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionRow: { flexDirection: 'row', gap: 12, width: '100%' },
+    actionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 8,
+      borderWidth: 0.5,
+      borderColor: theme.glassBorderSoft,
+      borderRadius: 28,
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    disabled: { opacity: 0.5 },
+    actionBtnText: { color: theme.text, fontSize: 15, fontWeight: '700' },
+    helper: { color: theme.textSecondary },
+    previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    previewTitle: { color: theme.text, fontWeight: '600' },
+    clearText: { color: theme.danger, fontSize: 14, fontWeight: '600' },
+    grid: { flexGrow: 0 },
+    row: { gap: 6, marginBottom: 6 },
+    thumbWrap: { flex: 1, aspectRatio: 1, borderRadius: 18, overflow: 'hidden' },
+    thumb: { width: '100%', height: '100%' },
+    removeBtn: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, borderWidth: 0.5, borderColor: theme.glassBorderSoft, alignItems: 'center', justifyContent: 'center' },
+    subjectBlock: { gap: 8 },
+    subjectLabel: { color: theme.text },
+    subjectScroll: { flexGrow: 0 },
+    subjectChip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderWidth: 0.5, borderColor: theme.glassBorderSoft, marginRight: 8 },
+    subjectChipActive: { borderColor: theme.primary },
+    subjectChipText: { fontSize: 14, color: theme.textSecondary },
+    subjectChipTextActive: { color: theme.text, fontWeight: '600' },
+    saveBtn: {
+      flexDirection: 'row',
+      gap: 8,
+      backgroundColor: theme.glass,
+      borderWidth: 1,
+      borderColor: theme.glassBorder,
+      borderRadius: 28,
+      paddingVertical: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: theme.shadow,
+      shadowOpacity: 0.1,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 8 },
+      elevation: 4,
+    },
+    saveBtnText: { color: theme.text, fontSize: 16, fontWeight: '700' },
+    emptyHint: { color: theme.textSecondary, textAlign: 'center', marginTop: 24 },
+  });
+
+const createScanStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    scanWrap: { alignItems: 'center', gap: 8 },
+    scanRing: { width: 80, height: 80, borderRadius: 40, borderWidth: 0.5, borderColor: theme.glassBorderSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    scanLine: { position: 'absolute', left: 10, right: 10, height: 2, backgroundColor: theme.border, opacity: 0.7 },
+    scanText: { color: theme.textSecondary },
+  });

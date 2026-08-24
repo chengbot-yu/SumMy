@@ -1,19 +1,25 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, useFocusEffect, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Paths, File } from 'expo-file-system';
-import { COLORS, SPACING } from '../theme/colors';
+import { GlassBackdrop } from '../components/GlassBackdrop';
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/theme';
+import { SPACING } from '../theme/colors';
 import { subjectNameOf, type SubjectId } from '../core/subjects';
 import { formatStudentAnswers } from '../core/studentAnswers';
 import { cleanAiText, cleanKnowledgePoints } from '../core/aiCleaner';
 import { shouldShowVisionSection } from '../core/visionSection';
 import { extractAnalysisText } from '../core/analysisText';
+import { MathTextRenderer } from '../components/MathTextRenderer';
+import { convertLatexToUnicode } from '../utils/mathText';
 import { getDatabase } from '../database/db';
 import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 import { ImageRecordRepository } from '../database/repositories/ImageRecordRepository';
 import { analyzeQuestion, analyzeReview } from '../api/ai';
+import { loadImageModelConfig } from '../features/aiConfig/modelConfig';
 import type { MistakeStackParamList } from '../navigation/MistakeStack';
 import { VisionReviewScreen, type VisionReviewPayload } from '../features/vision/ui/VisionReviewScreen';
 import {
@@ -21,6 +27,24 @@ import {
   buildReviewPayload,
   buildReviewedVisionResult,
 } from '../features/vision/visionFlow';
+
+/** Phase 12.8：把 Vision warning 转成用户语言。 */
+function visionStatusMessage(
+  needsReview: boolean,
+  warnings: string[] | undefined,
+  hasAnswer: boolean,
+): string | null {
+  if (!needsReview && hasAnswer) {
+    return 'AI已识别题目和你的作答内容';
+  }
+  if (warnings?.some((w) => w.includes('handwriting') || w.includes('REGION') || w.includes('LEGACY'))) {
+    return 'AI已识别题目，但部分作答内容无法确认。\n可能原因：手写区域不清晰、图片角度问题、字迹无法识别。\n你可以手动补充答案。';
+  }
+  if (!hasAnswer) {
+    return 'AI未能识别清晰作答内容，请重新拍摄或手动补充';
+  }
+  return null;
+}
 
 type RouteParams = RouteProp<MistakeStackParamList, 'MistakeDetail'>;
 
@@ -68,6 +92,8 @@ export default function MistakeDetailScreen() {
   const route = useRoute<RouteParams>();
   const navigation = useNavigation<NativeStackNavigationProp<MistakeStackParamList>>();
   const { questionId } = route.params;
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [data, setData] = useState<DetailData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,7 +112,11 @@ export default function MistakeDetailScreen() {
       const irRepo = new ImageRecordRepository(db);
 
       const question = await wqRepo.getRawById(questionId);
-      if (!question) return;
+      if (!question) {
+        setData(null);
+        Alert.alert('错题不存在', '该错题可能已被删除。');
+        return;
+      }
 
       const images = await irRepo.listByQuestion(questionId);
       const uris = images.map((img) => `${Paths.document.uri}${img.filePath}`);
@@ -157,7 +187,8 @@ export default function MistakeDetailScreen() {
         favorite: question.favorite === 1,
       });
     } catch {
-      // 静默
+      setData(null);
+      Alert.alert('加载失败', '无法读取错题详情，请重试。');
     } finally {
       setLoading(false);
     }
@@ -204,7 +235,7 @@ export default function MistakeDetailScreen() {
         // Vision 字段
         vision_status: 'completed',
         vision_provider: 'qwen',
-        vision_model: model ?? 'qwen3-vl-plus',
+        vision_model: model ?? 'qwen3.7-flash',
         extracted_text: (visionResult as { questionText?: string } | undefined)?.questionText ?? '',
         ocr_confidence: (visionResult as { confidence?: number } | undefined)?.confidence ?? 0,
         vision_result: JSON.stringify(visionResult ?? {}),
@@ -241,7 +272,9 @@ export default function MistakeDetailScreen() {
       const imageBase64 = imageFile.base64Sync();
 
       const subjectName = subjectNameOf(data.subjectId);
-      const result = await analyzeQuestion(imageBase64, subjectName);
+      const db = await getDatabase();
+      const imageConfig = await loadImageModelConfig(db);
+      const result = await analyzeQuestion(imageBase64, subjectName, imageConfig);
 
       if (result.success) {
         // Phase 7.11：高风险 → 进入人工确认（不直接保存）
@@ -309,6 +342,7 @@ export default function MistakeDetailScreen() {
   if (loading) {
     return (
       <SafeAreaView edges={['top']} style={styles.safe}>
+        <GlassBackdrop />
         <View style={styles.center}><Text>加载中...</Text></View>
       </SafeAreaView>
     );
@@ -317,6 +351,7 @@ export default function MistakeDetailScreen() {
   if (!data) {
     return (
       <SafeAreaView edges={['top']} style={styles.safe}>
+        <GlassBackdrop />
         <View style={styles.center}><Text>错题不存在</Text></View>
       </SafeAreaView>
     );
@@ -327,6 +362,7 @@ export default function MistakeDetailScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
+      <GlassBackdrop />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.titleRow}>
           <Text style={styles.title} numberOfLines={2}>{data.title}</Text>
@@ -387,6 +423,19 @@ export default function MistakeDetailScreen() {
           <View style={styles.aiSection}>
             <Text style={styles.sectionTitle}>图片识别结果</Text>
 
+            {/* 用户语言状态 */}
+            {visionStatusMessage(
+              false,
+              data.recognitionWarnings ?? [],
+              !!data.visionStudentAnswer || !!data.visionStudentWork,
+            ) ? (
+              <Text style={styles.statusText}>{visionStatusMessage(
+                false,
+                data.recognitionWarnings ?? [],
+                !!data.visionStudentAnswer || !!data.visionStudentWork,
+              )}</Text>
+            ) : null}
+
             {/* 识别质量警告：低置信度或识别警告时不阻断，仅提示 */}
             {(data.visionConfidence !== null && data.visionConfidence < 0.7) || (data.recognitionWarnings && data.recognitionWarnings.length > 0) ? (
               <View style={styles.warningBox}>
@@ -405,7 +454,7 @@ export default function MistakeDetailScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>题目文本</Text>
-              <Text style={styles.value}>{data.visionText}</Text>
+              <MathTextRenderer style={styles.value}>{data.visionText}</MathTextRenderer>
             </View>
 
             {data.visionOptions && data.visionOptions.length > 0 ? (
@@ -449,17 +498,17 @@ export default function MistakeDetailScreen() {
                   <View key={i} style={styles.subQuestion}>
                     <Text style={styles.subQuestionNo}>第{q.questionNo ?? i + 1}题</Text>
                     {q.questionText ? (
-                      <Text style={styles.subQuestionText}>{q.questionText}</Text>
+                      <MathTextRenderer style={styles.subQuestionText}>{q.questionText}</MathTextRenderer>
                     ) : null}
                     {q.options && q.options.length > 0 ? (
                       <View style={styles.subOptions}>
                         {q.options.map((opt, j) => (
-                          <Text key={j} style={styles.subOptionText}>{opt.label}. {opt.text}</Text>
+                          <MathTextRenderer key={j} style={styles.subOptionText}>{opt.label}. {opt.text}</MathTextRenderer>
                         ))}
                       </View>
                     ) : null}
                     {q.studentAnswer ? (
-                      <Text style={styles.subAnswer}>答案：{q.studentAnswer}</Text>
+                      <MathTextRenderer style={styles.subAnswer}>答案：{q.studentAnswer}</MathTextRenderer>
                     ) : null}
                   </View>
                 ))}
@@ -469,7 +518,7 @@ export default function MistakeDetailScreen() {
             {data.visionStudentWork ? (
               <View style={styles.field}>
                 <Text style={styles.label}>手写内容</Text>
-                <Text style={styles.value}>{data.visionStudentWork}</Text>
+                <MathTextRenderer style={styles.value}>{data.visionStudentWork}</MathTextRenderer>
               </View>
             ) : null}
           </View>
@@ -495,7 +544,7 @@ export default function MistakeDetailScreen() {
             </Pressable>
           ) : analysisStatus === 'processing' ? (
             <View style={styles.processingRow}>
-              <ActivityIndicator color={COLORS.primary} size="small" />
+              <ActivityIndicator color={theme.primary} size="small" />
               <Text style={styles.processingText}>AI 分析中…</Text>
             </View>
           ) : analysis && analysisStatus === 'completed' ? (
@@ -503,7 +552,7 @@ export default function MistakeDetailScreen() {
               {analysis.errorReason ? (
                 <View style={styles.field}>
                   <Text style={styles.label}>错误原因</Text>
-                  <Text style={styles.value}>{cleanAiText(analysis.errorReason)}</Text>
+                  <MathTextRenderer style={styles.value}>{cleanAiText(analysis.errorReason)}</MathTextRenderer>
                 </View>
               ) : null}
 
@@ -513,7 +562,7 @@ export default function MistakeDetailScreen() {
                   <View style={styles.chips}>
                     {cleanKnowledgePoints(analysis.knowledgePoints).map((kp, i) => (
                       <View key={i} style={styles.chip}>
-                        <Text style={styles.chipText}>{kp}</Text>
+                        <MathTextRenderer style={styles.chipText}>{kp}</MathTextRenderer>
                       </View>
                     ))}
                   </View>
@@ -587,84 +636,98 @@ export default function MistakeDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: SPACING.md, gap: SPACING.md },
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+  safe: { flex: 1, backgroundColor: theme.background },
+  content: { padding: SPACING.md, paddingBottom: 120, gap: SPACING.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '700', color: COLORS.text, flex: 1 },
+  title: { fontSize: 22, fontWeight: '700', color: theme.text, flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
   editTitleBtn: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
+    backgroundColor: theme.glass,
+    borderRadius: 16,
+    borderWidth: 0.5,
+    borderColor: theme.glassBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  editTitleText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
+  editTitleText: { color: theme.primary, fontSize: 13, fontWeight: '600' },
   field: { gap: SPACING.xs },
-  label: { fontSize: 14, fontWeight: '600', color: COLORS.textSecondary },
-  value: { fontSize: 16, color: COLORS.text },
+  label: { fontSize: 14, fontWeight: '600', color: theme.textSecondary },
+  value: { fontSize: 16, color: theme.text },
   imageScroll: { flexGrow: 0 },
   image: {
-    width: 150, height: 150, borderRadius: 8, backgroundColor: COLORS.border,
+    width: 150, height: 150, borderRadius: 20,
     marginRight: SPACING.sm,
   },
   aiSection: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: SPACING.md,
-    gap: SPACING.md,
+    backgroundColor: theme.glass,
+    borderRadius: 32,
+    padding: 20,
+    gap: 16,
+    shadowColor: theme.shadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
   },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: theme.text },
   analyzeBtn: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: SPACING.md,
+    backgroundColor: theme.glassStrong,
+    borderWidth: 0.5,
+    borderColor: theme.glassBorder,
+    borderRadius: 28,
+    paddingVertical: 16,
     alignItems: 'center',
+    shadowColor: theme.shadow,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
   },
   btnDisabled: { opacity: 0.5 },
-  analyzeBtnText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
+  analyzeBtnText: { color: theme.text, fontSize: 16, fontWeight: '600' },
   processingRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  processingText: { fontSize: 14, color: COLORS.textSecondary },
+  processingText: { fontSize: 14, color: theme.textSecondary },
   analysisResult: { gap: SPACING.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   chip: {
-    backgroundColor: COLORS.primarySoft,
-    borderRadius: 12,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
+    backgroundColor: theme.glassLight,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  chipText: { color: COLORS.primary, fontSize: 12 },
-  analysisText: { fontSize: 15, color: COLORS.text, lineHeight: 22 },
+  chipText: { color: theme.primary, fontSize: 12 },
+  analysisText: { fontSize: 15, color: theme.text, lineHeight: 22 },
   retryBtn: {
     borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: SPACING.sm,
+    borderColor: theme.border,
+    borderRadius: 24,
+    paddingVertical: 12,
     alignItems: 'center',
   },
-  retryBtnText: { color: COLORS.primary, fontSize: 14, fontWeight: '600' },
+  retryBtnText: { color: theme.primary, fontSize: 14, fontWeight: '600' },
   warningBox: {
-    backgroundColor: '#FFF7E6',
-    borderRadius: 8,
-    padding: SPACING.sm,
-    gap: SPACING.xs,
+    backgroundColor: theme.glassLight,
+    borderRadius: 18,
+    padding: 14,
+    gap: 6,
     borderWidth: 1,
-    borderColor: COLORS.warning,
+    borderColor: theme.border,
   },
-  warningText: { fontSize: 13, color: '#8A6D00' },
+  warningText: { fontSize: 13, color: theme.warning },
+  statusText: { fontSize: 13, color: theme.success, marginBottom: 6 },
   subQuestion: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 8,
-    padding: SPACING.sm,
-    gap: SPACING.xs,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: theme.glass,
+    borderRadius: 18,
+    padding: 14,
+    gap: 8,
+    borderWidth: 0.5,
+    borderColor: theme.glassBorder,
   },
-  subQuestionNo: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
-  subQuestionText: { fontSize: 14, color: COLORS.text, lineHeight: 20 },
+  subQuestionNo: { fontSize: 14, fontWeight: '700', color: theme.primary },
+  subQuestionText: { fontSize: 14, color: theme.text, lineHeight: 20 },
   subOptions: { gap: 2 },
-  subOptionText: { fontSize: 13, color: COLORS.textSecondary },
-  subAnswer: { fontSize: 13, color: COLORS.primary, fontWeight: '600' },
+  subOptionText: { fontSize: 13, color: theme.textSecondary },
+  subAnswer: { fontSize: 13, color: theme.primary, fontWeight: '600' },
 });

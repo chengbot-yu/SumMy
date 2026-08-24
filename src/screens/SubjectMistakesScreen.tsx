@@ -1,10 +1,13 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, useFocusEffect, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Paths } from 'expo-file-system';
-import { COLORS, SPACING } from '../theme/colors';
+import { GlassBackdrop } from '../components/GlassBackdrop';
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/theme';
+import { SPACING } from '../theme/colors';
 import { subjectNameOf, type SubjectId } from '../core/subjects';
 import { countVisionQuestions } from '../core/visionQuestionCount';
 import { getDatabase } from '../database/db';
@@ -28,7 +31,6 @@ interface QuestionItem {
   createdAt: string;
   thumbnailUri: string | null;
   favorite: boolean;
-  /** 多题模式下子题数量（1=单题，>1=多题）。 */
   subCount: number;
 }
 
@@ -36,11 +38,11 @@ export default function SubjectMistakesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MistakeStackParamList>>();
   const route = useRoute<RouteParams>();
   const { subjectId } = route.params;
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // ── Phase 9.5：试卷选择模式（创建试卷最小闭环）──
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -72,7 +74,6 @@ export default function SubjectMistakesScreen() {
         if (firstImage) {
           thumbnailUri = `${Paths.document.uri}${firstImage.filePath}`;
         }
-        // 解析子题数量（从 vision_result.questions）
         const raw = await wqRepo.getRawById(record.id);
         const subCount = countVisionQuestions(raw?.vision_result);
         items.push({
@@ -98,7 +99,6 @@ export default function SubjectMistakesScreen() {
       let cancelled = false;
       (async () => {
         await loadQuestions();
-        // loadQuestions 已经设置了 state，cancelled 只用于防止 unmount 后 setState
       })();
       return () => { cancelled = true; };
     }, [loadQuestions]),
@@ -116,15 +116,11 @@ export default function SubjectMistakesScreen() {
               const db = await getDatabase();
               const wqRepo = new WrongQuestionRepository(db);
               const irRepo = new ImageRecordRepository(db);
-
-              // 1. 获取图片列表，删除本地文件
               const images = await irRepo.listByQuestion(questionId);
               for (const img of images) {
                 await irRepo.deleteFile(img.filePath);
               }
-              // 2. 删除数据库记录（ON DELETE CASCADE 清理 image_records）
               await wqRepo.delete(questionId);
-              // 3. 刷新列表
               loadQuestions();
             } catch {
               Alert.alert('删除失败', '请重试');
@@ -190,11 +186,12 @@ export default function SubjectMistakesScreen() {
         </Pressable>
       );
     },
-    [navigation, handleDelete, selectionMode, selectedIds, handleToggleSelect],
+    [navigation, handleDelete, selectionMode, selectedIds, handleToggleSelect, styles],
   );
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
+      <GlassBackdrop />
       <View style={styles.content}>
         <View style={styles.headRow}>
           <Text style={styles.heading}>{subjectNameOf(subjectId)} 错题</Text>
@@ -245,41 +242,44 @@ export default function SubjectMistakesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  content: { flex: 1, padding: SPACING.md },
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
-  heading: { fontSize: 22, fontWeight: '700', color: COLORS.text },
-  selectBtn: { fontSize: 15, color: COLORS.primary, fontWeight: '600' },
-  hint: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.xl },
-  list: { gap: SPACING.sm },
-  item: {
-    flexDirection: 'row', backgroundColor: COLORS.surface, borderRadius: 12,
-    padding: SPACING.sm, gap: SPACING.sm, alignItems: 'center',
-  },
-  itemChecked: { borderWidth: 1, borderColor: COLORS.primary },
-  checkbox: {
-    width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: COLORS.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  checkboxChecked: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  checkboxMark: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  thumbnail: { width: 60, height: 60, borderRadius: 8, backgroundColor: COLORS.border },
-  noImage: { alignItems: 'center', justifyContent: 'center' },
-  noImageText: { fontSize: 12, color: COLORS.textSecondary },
-  info: { flex: 1, gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  title: { fontSize: 15, fontWeight: '600', color: COLORS.text, flexShrink: 1 },
-  favIcon: { color: '#F5A623', fontSize: 14 },
-  subCountText: { fontSize: 12, color: COLORS.textSecondary },
-  status: { fontSize: 12, color: COLORS.textSecondary },
-  time: { fontSize: 12, color: COLORS.textSecondary },
-  selectionBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: SPACING.sm, paddingTop: SPACING.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border,
-  },
-  selectionText: { fontSize: 14, color: COLORS.text },
-  createBtn: { backgroundColor: COLORS.primary, borderRadius: 8, paddingHorizontal: SPACING.lg, paddingVertical: 10 },
-  createBtnDisabled: { opacity: 0.4 },
-  createBtnText: { color: '#FFF', fontWeight: '600' },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safe: { flex: 1, backgroundColor: theme.background },
+    content: { flex: 1, padding: SPACING.md },
+    headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
+    heading: { fontSize: 22, fontWeight: '700', color: theme.text },
+    selectBtn: { fontSize: 15, color: theme.primary, fontWeight: '600' },
+    hint: { fontSize: 14, color: theme.textSecondary, textAlign: 'center', marginTop: SPACING.xl },
+    list: { gap: SPACING.sm, paddingBottom: 120 },
+    item: {
+      flexDirection: 'row', backgroundColor: theme.glass, borderRadius: 32,
+      padding: 14, gap: 12, alignItems: 'center',
+      shadowColor: theme.shadow, shadowOpacity: 0.08, shadowRadius: 14,
+      shadowOffset: { width: 0, height: 6 }, elevation: 3,
+    },
+    itemChecked: { borderWidth: 1, borderColor: theme.primary },
+    checkbox: {
+      width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: theme.glassBorderSoft,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    checkboxChecked: { backgroundColor: theme.glassStrong, borderColor: theme.primary },
+    checkboxMark: { color: theme.primary, fontSize: 13, fontWeight: '700' },
+    thumbnail: { width: 64, height: 64, borderRadius: 18 },
+    noImage: { alignItems: 'center', justifyContent: 'center' },
+    noImageText: { fontSize: 12, color: theme.textSecondary },
+    info: { flex: 1, gap: 2 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    title: { fontSize: 15, fontWeight: '600', color: theme.text, flexShrink: 1 },
+    favIcon: { color: theme.warning, fontSize: 14 },
+    subCountText: { fontSize: 12, color: theme.textSecondary },
+    status: { fontSize: 12, color: theme.textSecondary },
+    time: { fontSize: 12, color: theme.textSecondary },
+    selectionBar: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+      marginTop: SPACING.sm, paddingTop: SPACING.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border,
+    },
+    selectionText: { fontSize: 14, color: theme.text },
+    createBtn: { backgroundColor: theme.glassStrong, borderWidth: 0.5, borderColor: theme.glassBorder, borderRadius: 24, paddingHorizontal: SPACING.lg, paddingVertical: 12 },
+    createBtnDisabled: { opacity: 0.4 },
+    createBtnText: { color: theme.text, fontWeight: '600' },
+  });

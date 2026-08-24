@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import { Alert, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { COLORS, SPACING } from '../../../theme/colors';
+import { glassColors } from '../../../theme/glass';
 import { createPaperAndPdf, validateQuestionCount } from '../paperFlow';
 import type { PaperSortMode } from '../paperGenerator';
 import type { SubjectId } from '../../../core/subjects';
@@ -123,23 +124,23 @@ export default function PaperCreateModal({ visible, subjectId, subjectName, sele
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: SPACING.lg },
-  card: { backgroundColor: COLORS.surface, borderRadius: 16, padding: SPACING.lg, gap: SPACING.sm },
+  card: { backgroundColor: glassColors.glassStrong, borderWidth: 0.5, borderColor: glassColors.glassBorder, borderRadius: 28, padding: SPACING.lg, gap: SPACING.sm, shadowColor: glassColors.glassShadow, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 8 },
   title: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   subtitle: { fontSize: 13, color: COLORS.textSecondary, marginBottom: SPACING.xs },
   label: { fontSize: 13, color: COLORS.textSecondary, marginTop: SPACING.xs },
   input: {
-    borderWidth: 1, borderColor: COLORS.border, borderRadius: 8,
+    borderWidth: 0.5, borderColor: glassColors.glassBorder, borderRadius: 18,
     paddingHorizontal: SPACING.sm, paddingVertical: 8, fontSize: 15, color: COLORS.text,
   },
   sortRow: { flexDirection: 'row', gap: SPACING.xs },
-  sortBtn: { paddingHorizontal: SPACING.md, paddingVertical: 8, borderRadius: 8, backgroundColor: COLORS.background },
-  sortBtnActive: { backgroundColor: COLORS.primary },
+  sortBtn: { paddingHorizontal: SPACING.md, paddingVertical: 8, borderRadius: 18, backgroundColor: glassColors.glassLight },
+  sortBtnActive: { backgroundColor: glassColors.glassStrong },
   sortText: { fontSize: 13, color: COLORS.text },
-  sortTextActive: { color: '#FFF' },
+  sortTextActive: { color: COLORS.text, fontWeight: '600' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.sm, marginTop: SPACING.md },
-  btn: { paddingHorizontal: SPACING.lg, paddingVertical: 10, borderRadius: 8 },
-  cancelBtn: { backgroundColor: COLORS.background },
-  createBtn: { backgroundColor: COLORS.primary },
+  btn: { paddingHorizontal: SPACING.lg, paddingVertical: 10, borderRadius: 18 },
+  cancelBtn: { backgroundColor: glassColors.glassLight },
+  createBtn: { backgroundColor: glassColors.glassStrong, borderWidth: 0.5, borderColor: glassColors.glassBorder },
   cancelText: { color: COLORS.text },
-  createText: { color: '#FFF', fontWeight: '600' },
+  createText: { color: COLORS.text, fontWeight: '600' },
 });
