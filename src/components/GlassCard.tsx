@@ -11,12 +11,14 @@ export interface GlassCardProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   active?: boolean;
+  pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only';
 }
 
-export function GlassCard({ children, style, active }: GlassCardProps) {
+export function GlassCard({ children, style, active, pointerEvents }: GlassCardProps) {
   const { theme } = useTheme();
   return (
     <View
+      pointerEvents={pointerEvents}
       style={[
         styles.base,
         {

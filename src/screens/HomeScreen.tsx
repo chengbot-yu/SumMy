@@ -71,7 +71,7 @@ export default function HomeScreen() {
         </Animated.View>
 
         <Animated.View style={stagger(2)}>
-          <GlassCard style={{ padding: 16, marginTop: 24, marginBottom: 28 }}>
+          <GlassCard style={{ padding: 16, marginTop: 24, marginBottom: 28 }} pointerEvents="none">
             <View style={styles.searchRow}>
               <Ionicons name="search" size={18} color={theme.textMuted} />
               <Text style={[styles.searchText, typography.bodyMedium]}>搜索错题、知识点、试卷…</Text>

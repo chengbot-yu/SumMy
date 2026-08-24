@@ -3,6 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import aiProvidersRouter from '../routes/aiProviders';
+import aiRoutes from '../routes/ai';
 
 const dataFile = path.resolve(process.cwd(), 'server', 'data', 'aiProviders.json');
 
@@ -64,6 +65,56 @@ describe('Provider persistence', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
+  });
+
+  it('keeps multiple providers without overwriting', async () => {
+    const app = createApp();
+    await request(app).post('/api/ai/providers').send({ name: 'Deepseek', baseUrl: 'https://api.deepseek.com', apiKey: 'key-a', models: ['deepseek-chat'] });
+    await request(app).post('/api/ai/providers').send({ name: 'Qwen', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'key-b', models: ['qwen-max'] });
+
+    const get = await request(app).get('/api/ai/providers');
+    expect(get.body.data).toHaveLength(2);
+    expect(get.body.data.map((p: { name: string }) => p.name)).toEqual(['Deepseek', 'Qwen']);
+  });
+});
+
+describe('AI connection test uses selected provider', () => {
+  it('calls the selected provider, not DeepSeek', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api', aiRoutes);
+    app.use('/api/ai', aiProvidersRouter);
+
+    await request(app).post('/api/ai/providers').send({
+      name: 'Relay',
+      baseUrl: 'https://relay.example.com/v1',
+      apiKey: 'relay-key',
+      models: ['relay-model'],
+    });
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: 'ok' } }],
+        model: 'relay-model',
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      }),
+    } as Response) as unknown as typeof fetch;
+
+    const get = await request(app).get('/api/ai/providers');
+    const providerId = get.body.data[0].id;
+
+    const res = await request(app)
+      .post('/api/ai/test')
+      .send({ message: 'ping', providerId });
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.model).toBe('relay-model');
+    const fetchMock = global.fetch as jest.Mock;
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toContain('relay.example.com');
+    expect(calledUrl).not.toContain('api.deepseek.com');
   });
 });
 

@@ -39,12 +39,12 @@ export interface AiTestResult {
   error?: { code: string; message: string };
 }
 
-export async function testAiConnection(message: string): Promise<AiTestResult> {
+export async function testAiConnection(message: string, providerId?: string): Promise<AiTestResult> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/ai/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, providerId }),
     });
     const data = await safeParseJson(response);
     if (!data) {

@@ -28,6 +28,7 @@ import { useTheme } from '../theme/ThemeContext';
 import type { ThemeColors, ThemeMode } from '../theme/theme';
 import { testAiConnection } from '../api/ai';
 import { getDatabase } from '../database/db';
+import { SettingsRepository } from '../database/repositories/SettingsRepository';
 import {
   createEmptyModelConfig,
   loadImageModelConfig,
@@ -72,7 +73,10 @@ export default function ProfileScreen() {
     if (testing) return;
     setTesting(true);
     try {
-      const result = await testAiConnection('请返回一个简短的测试结果');
+      const db = await getDatabase();
+      const repo = new SettingsRepository(db);
+      const providerId = await repo.get('ai_selected_provider_id');
+      const result = await testAiConnection('请返回一个简短的测试结果', providerId ?? undefined);
       if (result.success) {
         Alert.alert(
           'AI 连接测试成功',
