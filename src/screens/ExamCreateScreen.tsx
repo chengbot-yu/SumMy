@@ -54,6 +54,7 @@ export default function ExamCreateScreen() {
         questionCount: parsedCount,
         ...(difficulty ? { difficulty } : {}),
         ...(kps.length > 0 ? { knowledgePoints: kps } : {}),
+        aiGenerate: true,
       });
       navigation.replace('ExamDetail', { paperId: result.paper.id });
     } catch (err) {
