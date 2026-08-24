@@ -22,6 +22,7 @@ import * as Print from 'expo-print';
 import { File, Paths } from 'expo-file-system';
 import type { PaperQuestionSnapshot } from '../../../database/repositories/PaperQuestionRepository';
 import { formatMathForHtml } from '../../../ai/mathFormat';
+import { normalizeMathText } from '../../../ai/mathNormalize';
 
 export interface PaperPdfQuestion {
   sortOrder: number;
@@ -119,13 +120,13 @@ export function buildPaperHtml(input: PaperPdfInput): string {
 
       // 题干
       if (snapshot.questionText && snapshot.questionText.trim().length > 0) {
-        parts.push(`<div class="question-text">${formatMathForHtml(escapeHtml(snapshot.questionText))}</div>`);
+        parts.push(`<div class="question-text">${formatMathForHtml(escapeHtml(normalizeMathText(snapshot.questionText)))}</div>`);
       }
 
       // 选项（如果存在）
       if (snapshot.options && snapshot.options.length > 0) {
         const optionsHtml = snapshot.options
-          .map((o) => `<div class="option-line">${escapeHtml(o.label)}. ${formatMathForHtml(escapeHtml(o.text))}</div>`)
+          .map((o) => `<div class="option-line">${escapeHtml(o.label)}. ${formatMathForHtml(escapeHtml(normalizeMathText(o.text)))}</div>`)
           .join('');
         parts.push(`<div class="options">${optionsHtml}</div>`);
       }
@@ -145,7 +146,7 @@ export function buildPaperHtml(input: PaperPdfInput): string {
 
       // 答案（教师版）
       if (includeAnswer && snapshot.answer && snapshot.answer.trim().length > 0) {
-        parts.push(`<div class="answer-zone">答案：${escapeHtml(snapshot.answer)}</div>`);
+        parts.push(`<div class="answer-zone">答案：${escapeHtml(normalizeMathText(snapshot.answer))}</div>`);
       }
 
       return `<div class="question-block">${parts.join('\n')}</div>`;
