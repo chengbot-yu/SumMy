@@ -135,6 +135,30 @@ export class WrongQuestionRepository {
     return row?.cnt ?? 0;
   }
 
+  /** 首页 Dashboard 统计。 */
+  async getDashboardStats(): Promise<{ todayCount: number; totalCount: number; reviewCount: number }> {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayIso = todayStart.toISOString();
+
+    const totalRow = await this.db.getFirstAsync<{ cnt: number }>(
+      'SELECT COUNT(*) as cnt FROM wrong_questions',
+    );
+    const todayRow = await this.db.getFirstAsync<{ cnt: number }>(
+      'SELECT COUNT(*) as cnt FROM wrong_questions WHERE created_at >= ?',
+      todayIso,
+    );
+    const reviewRow = await this.db.getFirstAsync<{ cnt: number }>(
+      "SELECT COUNT(*) as cnt FROM wrong_questions WHERE status IN ('pending', 'processing')",
+    );
+
+    return {
+      todayCount: todayRow?.cnt ?? 0,
+      totalCount: totalRow?.cnt ?? 0,
+      reviewCount: reviewRow?.cnt ?? 0,
+    };
+  }
+
   /** 统计所有科目的错题数量。 */
   async getSubjectCounts(): Promise<Record<string, number>> {
     const rows = await this.db.getAllAsync<{ subject_id: string; cnt: number }>(

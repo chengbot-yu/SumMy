@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassBackdrop } from '../components/GlassBackdrop';
 import { GlassCard } from '../components/GlassCard';
@@ -10,6 +10,8 @@ import { StatusBadge } from '../components/StatusBadge';
 import { typography } from '../theme/glass';
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/theme';
+import { getDatabase } from '../database/db';
+import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 
 const SHORTCUTS = [
   { key: 'Mistakes', label: '错题本', sub: 'AI 整理', icon: 'book' as const },
@@ -24,6 +26,24 @@ export default function HomeScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const [searchText, setSearchText] = useState('');
+  const [stats, setStats] = useState({ todayCount: 0, totalCount: 0, reviewCount: 0 });
+
+  const loadStats = useCallback(async () => {
+    try {
+      const db = await getDatabase();
+      const repo = new WrongQuestionRepository(db);
+      const next = await repo.getDashboardStats();
+      setStats(next);
+    } catch {
+      // 保持现有统计
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadStats();
+    }, [loadStats]),
+  );
 
   const submitSearch = () => {
     const keyword = searchText.trim();
@@ -62,11 +82,11 @@ export default function HomeScreen() {
             </View>
             <View style={styles.dashboardRow}>
               <View style={styles.dashboardItem}>
-                <Text style={[styles.dashboardValue, typography.headingMedium]}>0</Text>
+                <Text style={[styles.dashboardValue, typography.headingMedium]}>{stats.todayCount}</Text>
                 <Text style={[styles.dashboardLabel, typography.caption]}>今日错题</Text>
               </View>
               <View style={styles.dashboardItem}>
-                <Text style={[styles.dashboardValue, typography.headingMedium]}>0</Text>
+                <Text style={[styles.dashboardValue, typography.headingMedium]}>{stats.reviewCount}</Text>
                 <Text style={[styles.dashboardLabel, typography.caption]}>待复习</Text>
               </View>
               <View style={styles.dashboardItem}>
