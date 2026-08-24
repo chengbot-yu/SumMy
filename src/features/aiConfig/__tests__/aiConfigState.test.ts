@@ -40,10 +40,10 @@ describe('buildCurrentAIState', () => {
     if (state.status === 'invalid') expect(state.reason).toBe('model_not_found');
   });
 
-  test('无 Selection 时返回 Legacy fallback', () => {
+  test('无 Selection 时返回 no_selection，不隐藏 DeepSeek fallback', () => {
     const state = buildCurrentAIState(null, providers);
-    expect(state.status).toBe('legacy');
-    if (state.status === 'legacy') expect(state.providerName).toBe('DeepSeek');
+    expect(state.status).toBe('invalid');
+    if (state.status === 'invalid') expect(state.reason).toBe('no_selection');
   });
 
   test('CurrentAIState 不包含 apiKey', () => {

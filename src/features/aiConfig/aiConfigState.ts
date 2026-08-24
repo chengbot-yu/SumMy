@@ -23,11 +23,7 @@ export type CurrentAIState =
       status: 'invalid';
       reason: 'no_selection' | 'provider_not_found' | 'model_not_found' | 'empty_models';
     }
-  | {
-      status: 'legacy';
-      providerName: string;
-      model: string;
-    };
+  ;
 
 export interface AISelectionInput {
   providerId: string;
@@ -40,7 +36,7 @@ export function buildCurrentAIState(
   providers: SafeAIProvider[],
 ): CurrentAIState {
   if (!selection || !selection.providerId || !selection.model) {
-    return { status: 'legacy', providerName: 'DeepSeek', model: 'deepseek-chat' };
+    return { status: 'invalid', reason: 'no_selection' };
   }
 
   const provider = providers.find((p) => p.id === selection.providerId);
