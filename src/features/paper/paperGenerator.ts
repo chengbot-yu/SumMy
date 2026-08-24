@@ -30,6 +30,7 @@ import { getDatabase } from '../../database/db';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
 import { getLocalProviderById } from '../../ai/providerStorage';
 import { generateQuestionWithProvider } from '../../ai/localAiClient';
+import { parseProviderJson } from '../../ai/parseJson';
 import { MistakeSelectionRepository, extractQuestionMaterial, type QuestionMaterial } from '../../database/repositories/MistakeSelectionRepository';
 import { PaperRepository, type PaperRecord } from '../../database/repositories/PaperRepository';
 import { PaperQuestionRepository, type PaperQuestionRecord, type PaperQuestionSnapshot } from '../../database/repositories/PaperQuestionRepository';
@@ -220,7 +221,7 @@ export async function generatePaper(
         difficulty?: number;
       };
       try {
-        generated = JSON.parse(gen.content) as typeof generated;
+        generated = parseProviderJson(gen.content) as typeof generated;
       } catch {
         throw new PaperGenerationError('AI 生成题目返回内容无法解析');
       }
