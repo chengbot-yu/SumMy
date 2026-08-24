@@ -50,6 +50,8 @@ export interface GeneratePaperInput {
   sortMode?: PaperSortMode;
   /** 使用 AI 根据原错题生成新练习题（默认 false）。 */
   aiGenerate?: boolean;
+  /** AI 生成进度回调（当前题号，总题数）。 */
+  onProgress?: (current: number, total: number) => void;
 }
 
 export interface GeneratePaperResult {
@@ -203,22 +205,26 @@ export async function generatePaper(
     if (!provider) {
       throw new PaperGenerationError('请先配置并选择 AI Provider，才能使用 AI 生成新题');
     }
-    for (const { row } of finalRows) {
+    for (const [index, { row }] of finalRows.entries()) {
+      input.onProgress?.(index + 1, finalRows.length);
       const images = await imageRepo.listByQuestion(row.id);
       const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
       const gen = await generateQuestionWithProvider(provider, {
         subjectId: row.subject_id,
         knowledgePoint: material.knowledgePoints[0] ?? '',
         sourceQuestion: material.questionText,
+        questionType: material.questionType || undefined,
       });
       if (!gen.success || !gen.content) {
         throw new PaperGenerationError(`AI 生成题目失败: ${gen.error ?? '未知错误'}`);
       }
       let generated: {
+        subjectId?: string;
         questionText?: string;
         options?: Array<{ label?: string; text?: string }>;
         answer?: string;
         difficulty?: number;
+        questionType?: string;
       };
       try {
         generated = parseProviderJson(gen.content) as typeof generated;
@@ -227,6 +233,9 @@ export async function generatePaper(
       }
       if (!generated.questionText) {
         throw new PaperGenerationError('AI 生成题目缺少题干');
+      }
+      if (generated.subjectId && generated.subjectId !== row.subject_id) {
+        throw new PaperGenerationError('AI 生成题目科目与原错题不一致，已取消保存');
       }
       items.push({
         wrongQuestionId: row.id,
@@ -279,6 +288,7 @@ export async function generatePaper(
         status: 'completed',
       });
       await paperQuestionRepo.addQuestions(created.id, items);
+      await paperRepo.updateQuestionCount(created.id, items.length);
       paper = created;
     });
     const questions = await paperQuestionRepo.getQuestionsByPaperId(paper!.id);

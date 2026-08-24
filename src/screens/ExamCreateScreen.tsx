@@ -35,6 +35,7 @@ export default function ExamCreateScreen() {
   const [questionCount, setQuestionCount] = useState('1');
   const [knowledgePoints, setKnowledgePoints] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [progress, setProgress] = useState('');
 
   const parsedCount = useMemo(() => {
     const n = Number(questionCount);
@@ -44,6 +45,7 @@ export default function ExamCreateScreen() {
   const handleGenerate = async () => {
     if (generating) return;
     setGenerating(true);
+    setProgress('');
     try {
       const kps = knowledgePoints
         .split(/[,，、]/)
@@ -55,6 +57,7 @@ export default function ExamCreateScreen() {
         ...(difficulty ? { difficulty } : {}),
         ...(kps.length > 0 ? { knowledgePoints: kps } : {}),
         aiGenerate: true,
+        onProgress: (current, total) => setProgress(`正在生成第 ${current}/${total} 题...`),
       });
       navigation.replace('ExamDetail', { paperId: result.paper.id });
     } catch (err) {
@@ -119,7 +122,7 @@ export default function ExamCreateScreen() {
         />
 
         <Pressable style={styles.button} onPress={handleGenerate} disabled={generating}>
-          <Text style={styles.buttonText}>{generating ? '生成中...' : '生成试卷'}</Text>
+          <Text style={styles.buttonText}>{generating ? (progress || '正在分析错题...') : '生成试卷'}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>

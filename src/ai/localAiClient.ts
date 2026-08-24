@@ -78,10 +78,11 @@ export async function generateQuestionWithProvider(
     difficulty?: number;
     sourceQuestion?: string;
     errorReason?: string;
+    questionType?: string;
   },
 ) {
   const client = createAIProviderClient(config);
-  const prompt = `请生成一道类似错题，返回 JSON：{"subjectId":"${input.subjectId}","knowledgePoint":"${input.knowledgePoint}","questionType":"choice","questionText":"...","options":[{"label":"A","text":"..."}],"answer":"...","explanation":"...","difficulty":${input.difficulty ?? 3}}`;
+  const prompt = `请根据以下用户错题生成一道同知识点的新练习题，不允许生成无关题目。返回 JSON：{"subjectId":"${input.subjectId}","knowledgePoint":"${input.knowledgePoint}","questionType":"${input.questionType ?? 'choice'}","questionText":"...","options":[{"label":"A","text":"..."}],"answer":"...","explanation":"...","difficulty":${input.difficulty ?? 3}}\n原错题题干：${input.sourceQuestion ?? ''}\n原错题知识点：${input.knowledgePoint ?? ''}\n原错题错误原因：${input.errorReason ?? ''}`;
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   try {

@@ -70,6 +70,7 @@ function makeDeps(overrides: Partial<{
 
   const paperRepo = {
     createPaper: jest.fn().mockResolvedValue(makePaperRecord()),
+    updateQuestionCount: jest.fn().mockResolvedValue(undefined),
   } as unknown as PaperRepository;
 
   const paperQuestionRepo = {

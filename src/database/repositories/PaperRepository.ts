@@ -115,6 +115,11 @@ export class PaperRepository {
     await this.db.runAsync('DELETE FROM papers WHERE id = ?', id);
   }
 
+  /** 更新试卷题目数量。 */
+  async updateQuestionCount(id: string, count: number): Promise<void> {
+    await this.db.runAsync('UPDATE papers SET question_count = ?, updated_at = ? WHERE id = ?', count, new Date().toISOString(), id);
+  }
+
   /** 本地搜索：试卷标题。 */
   async search(keyword: string): Promise<PaperRecord[]> {
     const rows = await this.db.getAllAsync<PaperRow>(
