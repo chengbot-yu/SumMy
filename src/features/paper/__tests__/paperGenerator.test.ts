@@ -70,7 +70,12 @@ function makeDeps(overrides: Partial<{
       if (overrides.createPaperError) throw overrides.createPaperError;
       return fn();
     }),
-    getFirstAsync: jest.fn().mockResolvedValue({ value: 'p1' }),
+    getFirstAsync: jest.fn().mockImplementation(async (sql: string, key: string) => {
+      if (key === 'ai_selected_provider_id') return { value: 'p1' };
+      if (key === 'ai_analysis_model') return { value: 'qwen3.7-max' };
+      if (key === 'ai_selected_model') return { value: 'qwen3.7-max' };
+      return null;
+    }),
   } as unknown as SQLiteDatabase;
 
   const selectionRepo = {
@@ -266,7 +271,9 @@ describe('paperGenerator —— 规则组卷引擎', () => {
 
     await generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps);
 
+    const providerArg = (generateQuestionWithProvider as jest.Mock).mock.calls[0][0];
     const input = (generateQuestionWithProvider as jest.Mock).mock.calls[0][1];
+    expect(providerArg.models).toEqual(['qwen3.7-max']);
     expect(input.sourceQuestion).toContain('求最小值');
     expect(input.questionType).toBe('calculation');
     expect(input.knowledgePoint).toBe('二次函数');
