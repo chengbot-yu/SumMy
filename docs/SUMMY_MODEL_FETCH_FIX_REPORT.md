@@ -85,14 +85,21 @@ POST /api/ai/providers/fetch-models
 
 ## 7. Mobile UI Verification
 
-- 尝试构建 Debug APK 进行真机 UI 验证。
-- 构建失败：`磁盘空间不足` + CMake/ninja 错误（环境问题，非代码问题）。
-- 因此未能在真机 UI 手动输入 API Key 完成“获取模型列表”操作。
-- 后端真实 API 链路已验证成功（见上一节）。
+- Debug APK 构建：✅ 成功
+- 真机安装：✅ 成功
+- 进入 AI 设置 → 输入真实 DeepSeek API Key → 点击获取模型：
+  - ✅ 模型列表出现：`deepseek-v4-flash`、`deepseek-v4-pro`、`deepseek-v4-flash-vision-exp`
+  - ✅ Loading 正常结束
+- 选择模型并保存路由配置：✅ 保存成功提示
+- Provider / Model 持久化：❌ 未通过
+  - 重新进入后 Provider 表单恢复为空/默认值
+  - 原因：点击初始化 Provider 时后端返回 `路由不存在: POST /api/ai/providers`
+  - 这是另一个缺失的后端路由（Add Provider API），不属于本次 Model Fetch 修复范围
 
 ## 8. 结论
 
 - 后端模型获取 API 已补齐
 - 真实 API 可获取模型列表
+- UI 获取模型流程已真机验证成功
 - 错误展示不再出现 `无法获取模型列表：无法获取模型列表` 的重复文案
-- 真机 UI 操作验证待磁盘空间恢复后补做
+- Provider 持久化需补充 `POST /api/ai/providers` 路由后另行验证
