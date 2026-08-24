@@ -89,10 +89,6 @@ export default function HomeScreen() {
                 <Text style={[styles.dashboardValue, typography.headingMedium]}>{stats.reviewCount}</Text>
                 <Text style={[styles.dashboardLabel, typography.caption]}>待复习</Text>
               </View>
-              <View style={styles.dashboardItem}>
-                <Text style={[styles.dashboardValue, typography.headingMedium]}>0</Text>
-                <Text style={[styles.dashboardLabel, typography.caption]}>学习分钟</Text>
-              </View>
             </View>
           </GlassCard>
         </Animated.View>
