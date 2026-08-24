@@ -303,6 +303,22 @@ describe('paperGenerator —— 规则组卷引擎', () => {
     await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
   });
 
+  test('aiGenerate 兼容 questions 数组格式', async () => {
+    const rows = [makeWrongRow({ id: 'wq-q', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: JSON.stringify({ questions: [{ questionText: '变式题', options: [], answer: 'x=1' }] }) });
+
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
+  });
+
+  test('aiGenerate 兼容 data 包装格式', async () => {
+    const rows = [makeWrongRow({ id: 'wq-data', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: JSON.stringify({ data: { questionText: '变式题', options: [], answer: 'x=1' } }) });
+
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
+  });
+
   test('aiGenerate 非法 JSON 明确报错', async () => {
     const rows = [makeWrongRow({ id: 'wq-bad', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
     const { deps } = makeDeps({ rowsBySubject: rows });

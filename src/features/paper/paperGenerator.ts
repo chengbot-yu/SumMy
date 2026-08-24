@@ -229,7 +229,39 @@ export async function generatePaper(
       if (!gen.success || !gen.content) {
         throw new PaperGenerationError(`AI 生成题目失败: ${gen.error ?? '未知错误'}`);
       }
-      let generated: {
+      let raw: unknown;
+      try {
+        raw = parseProviderJson(gen.content);
+      } catch {
+        throw new PaperGenerationError('AI返回格式无法解析，请检查模型输出格式');
+      }
+
+      // 开发诊断：只记录结构，不记录内容
+      if (raw && typeof raw === 'object') {
+        const obj = raw as Record<string, unknown>;
+        console.log(
+          '[ExamAI] output structure',
+          JSON.stringify({
+            type: Array.isArray(raw) ? 'array' : 'object',
+            topKeys: Object.keys(obj),
+            questionsLength: Array.isArray(obj.questions) ? (obj.questions as unknown[]).length : undefined,
+            hasData: !!obj.data,
+          }),
+        );
+      }
+
+      let normalized = raw as Record<string, unknown>;
+      if (Array.isArray(normalized)) {
+        normalized = (normalized[0] ?? {}) as Record<string, unknown>;
+      }
+      if (normalized.data && typeof normalized.data === 'object' && !Array.isArray(normalized.data) && (normalized.data as Record<string, unknown>).questionText) {
+        normalized = normalized.data as Record<string, unknown>;
+      }
+      if (!normalized.questionText && Array.isArray(normalized.questions) && (normalized.questions as unknown[]).length > 0) {
+        normalized = (normalized.questions as Record<string, unknown>[])[0] ?? {};
+      }
+
+      const generated = normalized as {
         subjectId?: string;
         questionText?: string;
         options?: Array<{ label?: string; text?: string }>;
@@ -237,11 +269,6 @@ export async function generatePaper(
         difficulty?: number;
         questionType?: string;
       };
-      try {
-        generated = parseProviderJson(gen.content) as typeof generated;
-      } catch {
-        throw new PaperGenerationError('AI返回格式无法解析，请检查模型输出格式');
-      }
       if (!generated.questionText) {
         throw new PaperGenerationError('AI 生成题目缺少题干');
       }
