@@ -52,14 +52,21 @@ export async function analyzeReviewWithProvider(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
-    }, 30000);
+    }, 60000);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
-    if (!res.ok) return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
+    if (!res.ok) {
+      const msg = data.error?.message ?? `HTTP ${res.status}`;
+      if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
+      return { success: false, error: `HTTP ${res.status}: ${msg}` };
+    }
     const content = data.choices?.[0]?.message?.content;
     if (!content) return { success: false, error: 'AI Provider 返回空结果' };
     return { success: true, content };
-  } catch {
-    return { success: false, error: '网络连接失败或超时' };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { success: false, error: 'AI 请求超时，请检查网络或稍后重试' };
+    }
+    return { success: false, error: '网络连接失败，请检查 Base URL / 网络' };
   }
 }
 
@@ -82,13 +89,20 @@ export async function generateQuestionWithProvider(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
-    }, 30000);
+    }, 60000);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
-    if (!res.ok) return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
+    if (!res.ok) {
+      const msg = data.error?.message ?? `HTTP ${res.status}`;
+      if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
+      return { success: false, error: `HTTP ${res.status}: ${msg}` };
+    }
     const content = data.choices?.[0]?.message?.content;
     if (!content) return { success: false, error: 'AI Provider 返回空结果' };
     return { success: true, content };
-  } catch {
-    return { success: false, error: '网络连接失败或超时' };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { success: false, error: 'AI 请求超时，请检查网络或稍后重试' };
+    }
+    return { success: false, error: '网络连接失败，请检查 Base URL / 网络' };
   }
 }
