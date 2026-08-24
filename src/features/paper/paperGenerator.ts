@@ -151,7 +151,6 @@ export async function generatePaper(
   const selectionRepo = deps.selectionRepo ?? new MistakeSelectionRepository(db);
   const paperRepo = deps.paperRepo ?? new PaperRepository(db);
   const paperQuestionRepo = deps.paperQuestionRepo ?? new PaperQuestionRepository(db);
-  const imageRepo = deps.imageRepo ?? new ImageRecordRepository(db);
 
   const usedIds = new Set<string>();
   const selected: Candidate[] = [];
@@ -216,8 +215,7 @@ export async function generatePaper(
     }
     for (const [index, { row }] of finalRows.entries()) {
       input.onProgress?.(index + 1, finalRows.length);
-      const images = await imageRepo.listByQuestion(row.id);
-      const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
+      const material = extractQuestionMaterial(row, []);
       if (!material.questionText.trim()) {
         throw new PaperGenerationError('缺少错题内容，无法生成针对性练习');
       }
@@ -268,14 +266,13 @@ export async function generatePaper(
     }
   } else {
     for (const { row } of finalRows) {
-      const images = await imageRepo.listByQuestion(row.id);
-      const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
+      const material = extractQuestionMaterial(row, []);
       items.push({
         wrongQuestionId: row.id,
         snapshot: {
           questionText: material.questionText,
           options: material.options,
-          image: material.images[0] ?? null,
+          image: null,
           answer: material.correctAnswer,
           knowledgePoints: material.knowledgePoints,
           difficulty: material.difficulty,

@@ -166,7 +166,7 @@ describe('generatePaperPdf —— PDF 生成', () => {
     expect(mockPrint.printToFileAsync).not.toHaveBeenCalled();
   });
 
-  test('生成 PDF：图片成功转换 → HTML 含 img data URI；返回 uri', async () => {
+  test('生成 PDF：即使 snapshot 有图片，HTML 也不渲染图片', async () => {
     const reader: FileReader = {
       exists: () => true,
       base64: async () => 'QUJD',
@@ -178,7 +178,7 @@ describe('generatePaperPdf —— PDF 生成', () => {
 
     expect(mockPrint.printToFileAsync).toHaveBeenCalledTimes(1);
     const html = (mockPrint.printToFileAsync as jest.Mock).mock.calls[0][0].html as string;
-    expect(html).toContain('data:image/png;base64,QUJD');
+    expect(html).not.toContain('data:image/png;base64,QUJD');
     expect(result.uri).toBe('file:///pdf/paper.pdf');
     expect(result.numberOfPages).toBe(2);
   });

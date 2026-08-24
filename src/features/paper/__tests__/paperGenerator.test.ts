@@ -241,7 +241,7 @@ describe('paperGenerator —— 规则组卷引擎', () => {
     const snapshot = (paperQuestionRepo.addQuestions as jest.Mock).mock.calls[0][1][0].snapshot;
     expect(snapshot.questionText).toBe('求最小值');
     expect(snapshot.options).toEqual([{ label: 'A', text: 'x=1' }]);
-    expect(snapshot.image).toBe('images/a.jpg');
+    expect(snapshot.image).toBeNull();
     expect(snapshot.answer).toBe('x=2');
     expect(snapshot.knowledgePoints).toEqual(['二次函数最值']);
     expect(snapshot.difficulty).toBe(0.6);

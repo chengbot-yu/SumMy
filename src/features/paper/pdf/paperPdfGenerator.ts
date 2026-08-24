@@ -130,10 +130,7 @@ export function buildPaperHtml(input: PaperPdfInput): string {
         parts.push(`<div class="options">${optionsHtml}</div>`);
       }
 
-      // 图片（如果存在且 base64 转换成功）
-      if (q.imageDataUri) {
-        parts.push(`<img class="question-image" src="${q.imageDataUri}" alt="题目图片" />`);
-      }
+      // 试卷为纯文字排版，不渲染任何图片
 
       // 公式：LaTeX 以普通文本降级显示（不引入 KaTeX）
       if (snapshot.formulaText && snapshot.formulaText.trim().length > 0) {
@@ -235,17 +232,8 @@ export async function generatePaperPdf(
     throw new PaperPdfError('空试卷：没有题目，禁止生成 PDF');
   }
 
-  const reader = opts.reader ?? defaultReader;
-
-  // 图片 file_path → base64 data URI（失败跳过，不影响整张试卷）
-  const questions: PaperPdfQuestion[] = [];
-  for (const q of input.questions) {
-    let imageDataUri: string | null = null;
-    if (q.snapshot.image) {
-      imageDataUri = await filePathToDataUri(q.snapshot.image, reader);
-    }
-    questions.push({ ...q, imageDataUri });
-  }
+  // 试卷为纯文字排版，不读取任何图片
+  const questions = input.questions;
 
   const html = buildPaperHtml({ ...input, questions });
 
