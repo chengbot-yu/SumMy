@@ -209,6 +209,9 @@ export async function generatePaper(
       input.onProgress?.(index + 1, finalRows.length);
       const images = await imageRepo.listByQuestion(row.id);
       const material = extractQuestionMaterial(row, images.map((img) => img.filePath));
+      if (!material.questionText.trim()) {
+        throw new PaperGenerationError('缺少错题内容，无法生成针对性练习');
+      }
       const gen = await generateQuestionWithProvider(provider, {
         subjectId: row.subject_id,
         knowledgePoint: material.knowledgePoints[0] ?? '',

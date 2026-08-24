@@ -21,6 +21,15 @@ jest.mock('expo-sqlite', () => ({
   openDatabaseAsync: jest.fn().mockResolvedValue({}),
 }));
 
+jest.mock('../../../ai/localAiClient', () => ({
+  generateQuestionWithProvider: jest.fn(),
+}));
+
+jest.mock('../../../ai/providerStorage', () => ({
+  getLocalProviderById: jest.fn().mockResolvedValue({ id: 'p1', name: 'Provider', baseUrl: 'https://example.com', apiKey: 'key', models: ['model-1'] }),
+}));
+
+import { generateQuestionWithProvider } from '../../../ai/localAiClient';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { generatePaper, PaperGenerationError, type PaperGeneratorDeps } from '../paperGenerator';import type { MistakeSelectionRepository } from '../../../database/repositories/MistakeSelectionRepository';
 import type { PaperRepository, PaperRecord } from '../../../database/repositories/PaperRepository';
@@ -61,6 +70,7 @@ function makeDeps(overrides: Partial<{
       if (overrides.createPaperError) throw overrides.createPaperError;
       return fn();
     }),
+    getFirstAsync: jest.fn().mockResolvedValue({ value: 'p1' }),
   } as unknown as SQLiteDatabase;
 
   const selectionRepo = {
@@ -247,6 +257,28 @@ describe('paperGenerator —— 规则组卷引擎', () => {
   test('questionCount 非正整数 → 明确错误', async () => {
     const { deps } = makeDeps();
     await expect(generatePaper({ subject: 'math', questionCount: 0 }, deps)).rejects.toThrow(/questionCount/);
+  });
+
+  test('aiGenerate 时 sourceQuestion 传给 AI', async () => {
+    const rows = [makeWrongRow({ id: 'wq-ai', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: JSON.stringify({ subjectId: 'math', questionText: '变式题', options: [], answer: 'x=1', difficulty: 0.6 }) });
+
+    await generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps);
+
+    const input = (generateQuestionWithProvider as jest.Mock).mock.calls[0][1];
+    expect(input.sourceQuestion).toContain('求最小值');
+    expect(input.questionType).toBe('calculation');
+    expect(input.knowledgePoint).toBe('二次函数');
+  });
+
+  test('空 sourceQuestion 不调用 AI', async () => {
+    const rows = [makeWrongRow({ id: 'wq-empty', title: '', extracted_text: '', vision_result: JSON.stringify({ questionText: '', options: [], questionType: '', correctAnswer: '' }), knowledge_points: '[]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockClear();
+
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).rejects.toThrow(PaperGenerationError);
+    expect(generateQuestionWithProvider).not.toHaveBeenCalled();
   });
 
   test('试卷标题含科目名 + config 含组卷参数', async () => {
