@@ -37,6 +37,14 @@ yarn-error.*
 
 # Server .env（DeepSeek API Key 只在服务端）
 server/.env
+server/data/
+
+# 本地数据库与构建产物
+*.db
+*.sqlite
+*.sqlite3
+build/
+.gradle/
 
 # API keys / secrets —— 绝对禁止进入 Git
 *.pem
