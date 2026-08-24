@@ -6,7 +6,6 @@
 import { createAIProviderClient } from './providers/factory';
 import type { ModelInfo, ProviderConfig } from './providers/types';
 import { parseProviderJson } from './parseJson';
-import { parseExamText } from './examTextParser';
 
 export const LOCAL_VISION_PROMPT = `你是错题整理助手。请识别图片中的题目并只返回 JSON，不要 Markdown，不要额外说明。必须包含字段：questionText、options、studentAnswer、studentWork、correctAnswer、questionType、confidence。如果学生未作答，studentAnswer 返回 null。JSON 格式：{"questionText":"...","options":[],"studentAnswer":"...","studentWork":"...","correctAnswer":"...","questionType":"choice","confidence":0.9}`;
 
@@ -123,27 +122,9 @@ export async function generateQuestionWithProvider(
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
 
-  const systemPrompt = `你是数学题目生成器。用户会提供一道错题，你必须按固定文本模板输出变式题，禁止任何解释、思考过程、Markdown、代码块或前后文字。模板如下：
+  const systemPrompt = `你是数学题目生成器。用户会提供一道错题，请生成一道同知识点、同题型、难度接近的新练习题。只输出正常题目文本即可，不需要 JSON、不需要固定模板、不需要 Markdown。`;
 
-题目:
-{题目内容}
-
-题型:
-{题型}
-
-选项:
-A. {选项A}
-B. {选项B}
-C. {选项C}
-D. {选项D}
-
-答案:
-{答案}
-
-解析:
-{解析}`;
-
-  const userPrompt = `请根据以下用户错题生成一道变式题：同知识点、同题型、难度接近、不改变考查方向，不允许生成无关题目。按固定文本模板输出，不要输出其他内容。\n原错题题干：${input.sourceQuestion ?? ''}\n原错题知识点：${input.knowledgePoint ?? ''}\n原错题错误原因：${input.errorReason ?? ''}`;
+  const userPrompt = `请根据以下错题生成一道同知识点练习题：同科目、同知识点、同题型、难度接近。输出正常题目文本即可。\n原错题题干：${input.sourceQuestion ?? ''}\n原错题知识点：${input.knowledgePoint ?? ''}\n原错题错误原因：${input.errorReason ?? ''}`;
 
   const requestChat = async (messages: Array<{ role: 'system' | 'user'; content: string }>) => {
     const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
@@ -189,30 +170,11 @@ D. {选项D}
   };
 
   try {
-    const first = await requestChat([
+    const result = await requestChat([
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ]);
-    if (!first.success) return first;
-
-    // 第一次返回必须符合固定文本模板；否则重试一次
-    try {
-      parseExamText(first.content!);
-      return first;
-    } catch {
-      const retry = await requestChat([
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-        { role: 'user', content: '你刚才没有按照模板输出。请严格按照“题目: / 题型: / 选项: / 答案: / 解析:”模板输出，不要解释。' },
-      ]);
-      if (!retry.success) return retry;
-      try {
-        parseExamText(retry.content!);
-        return retry;
-      } catch {
-        return { success: false, error: 'AI 连续两次未按模板输出，请检查模型或中转站配置' };
-      }
-    }
+    return result;
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       return { success: false, error: 'AI 请求超时，请检查网络或稍后重试' };

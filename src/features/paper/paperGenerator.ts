@@ -30,7 +30,7 @@ import { getDatabase } from '../../database/db';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
 import { getLocalProviderById } from '../../ai/providerStorage';
 import { generateQuestionWithProvider } from '../../ai/localAiClient';
-import { parseExamText } from '../../ai/examTextParser';
+import { parseGeneratedQuestion } from '../../ai/parseGeneratedQuestion';
 import { MistakeSelectionRepository, extractQuestionMaterial, type QuestionMaterial } from '../../database/repositories/MistakeSelectionRepository';
 import { PaperRepository, type PaperRecord } from '../../database/repositories/PaperRepository';
 import { PaperQuestionRepository, type PaperQuestionRecord, type PaperQuestionSnapshot } from '../../database/repositories/PaperQuestionRepository';
@@ -253,24 +253,14 @@ export async function generatePaper(
         contentLength: typeof gen.content === 'string' ? gen.content.length : undefined,
       }));
 
-      let generated: ReturnType<typeof parseExamText>;
-      try {
-        generated = parseExamText(gen.content);
-      } catch (err) {
-        console.log('[ExamAI] parse error', err instanceof Error ? err.message : String(err));
-        throw new PaperGenerationError('AI生成格式异常，请重新生成');
-      }
-
-      if (material.questionType && generated.questionType && generated.questionType !== material.questionType) {
-        throw new PaperGenerationError('AI 生成题目题型与原错题不一致，已取消保存');
-      }
+      const generated = parseGeneratedQuestion(gen.content);
       items.push({
         wrongQuestionId: row.id,
         snapshot: {
-          questionText: generated.questionText,
+          questionText: generated.questionText || gen.content,
           options: generated.options,
           image: null,
-          answer: generated.answer,
+          answer: generated.answer || material.correctAnswer,
           knowledgePoints: material.knowledgePoints,
           difficulty: material.difficulty,
         },

@@ -320,20 +320,20 @@ describe('paperGenerator —— 规则组卷引擎', () => {
     await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
   });
 
-  test('aiGenerate 缺少字段明确报错', async () => {
+  test('aiGenerate 缺字段时保留完整文本', async () => {
     const rows = [makeWrongRow({ id: 'wq-tpl-miss', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
     const { deps } = makeDeps({ rowsBySubject: rows });
     (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: '题目:\n变式题\n题型:\ncalculation\n' });
 
-    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).rejects.toThrow('AI生成格式异常');
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
   });
 
-  test('aiGenerate 非模板输出明确报错', async () => {
+  test('aiGenerate 非模板自然文本也保存', async () => {
     const rows = [makeWrongRow({ id: 'wq-tpl-bad', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
     const { deps } = makeDeps({ rowsBySubject: rows });
-    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: '这不是模板' });
+    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: '这是一道自然语言生成的题目' });
 
-    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).rejects.toThrow('AI生成格式异常');
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
   });
 
   test('空 sourceQuestion 不调用 AI', async () => {

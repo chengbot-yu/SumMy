@@ -106,23 +106,21 @@ describe('Local AI Provider Client', () => {
     expect(result.content).toContain('题目:');
   });
 
-  it('generate question sends system text template constraint and no response_format', async () => {
+  it('generate question sends natural text prompt and no response_format', async () => {
     global.fetch = mockFetch(true, 200, { choices: [{ message: { content: EXAM_TEMPLATE } }] }) as unknown as typeof fetch;
     await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
     const call = (global.fetch as jest.Mock).mock.calls[0];
     const body = JSON.parse(call[1].body as string);
     expect(body.messages[0].role).toBe('system');
-    expect(body.messages[0].content).toContain('固定文本模板');
+    expect(body.messages[0].content).toContain('正常题目文本');
     expect(body.response_format).toBeUndefined();
   });
 
-  it('generate question retries once when first response is not template', async () => {
-    global.fetch = jest.fn()
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '解释文字' } }] }) } as Response)
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: EXAM_TEMPLATE } }] }) } as Response) as unknown as typeof fetch;
+  it('does not retry on natural text response', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '这是一道题' } }] }) as unknown as typeof fetch;
     const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
     expect(result.success).toBe(true);
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('analyze review does not add response_format', async () => {
