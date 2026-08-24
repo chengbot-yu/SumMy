@@ -8,6 +8,16 @@ import type { ModelInfo, ProviderConfig } from './providers/types';
 
 export const LOCAL_VISION_PROMPT = `你是错题整理助手。请识别图片中的题目并返回 JSON：{"questionText":"...","options":[],"questionType":"choice","confidence":0.9}`;
 
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchModelsFromProvider(baseUrl: string, apiKey: string): Promise<ModelInfo[]> {
   const client = createAIProviderClient({ id: 'temp', name: 'temp', baseUrl, apiKey, models: [] });
   return client.fetchModels();
@@ -38,12 +48,11 @@ export async function analyzeReviewWithProvider(
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   try {
-    const res = await fetch(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
-      signal: AbortSignal.timeout(30000),
-    });
+    }, 30000);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
     if (!res.ok) return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
     const content = data.choices?.[0]?.message?.content;
@@ -69,12 +78,11 @@ export async function generateQuestionWithProvider(
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   try {
-    const res = await fetch(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
-      signal: AbortSignal.timeout(30000),
-    });
+    }, 30000);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
     if (!res.ok) return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
     const content = data.choices?.[0]?.message?.content;

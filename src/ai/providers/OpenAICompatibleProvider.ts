@@ -22,15 +22,24 @@ function authHeaders(apiKey: string): Record<string, string> {
   };
 }
 
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class OpenAICompatibleProvider implements AIProviderClient {
   constructor(private readonly config: ProviderConfig) {}
 
   async fetchModels(): Promise<ModelInfo[]> {
-    const res = await fetch(`${normalizeBaseUrl(this.config.baseUrl)}/models`, {
+    const res = await fetchWithTimeout(`${normalizeBaseUrl(this.config.baseUrl)}/models`, {
       method: 'GET',
       headers: authHeaders(this.config.apiKey),
-      signal: AbortSignal.timeout(15000),
-    });
+    }, 15000);
     if (!res.ok) {
       throw new Error(`获取模型失败: HTTP ${res.status}`);
     }
@@ -46,7 +55,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
       if (!model) {
         return { success: false, error: '当前 Provider 没有可用模型' };
       }
-      const res = await fetch(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
+      const res = await fetchWithTimeout(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
         method: 'POST',
         headers: authHeaders(this.config.apiKey),
         body: JSON.stringify({
@@ -54,8 +63,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
           messages: [{ role: 'user', content: message }],
           max_tokens: 64,
         }),
-        signal: AbortSignal.timeout(15000),
-      });
+      }, 15000);
       const data = (await res.json()) as { model?: string; error?: { message?: string } };
       if (!res.ok) {
         return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
@@ -87,12 +95,11 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         max_tokens: 2048,
         temperature: 0,
       };
-      const res = await fetch(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
+      const res = await fetchWithTimeout(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
         method: 'POST',
         headers: authHeaders(this.config.apiKey),
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30000),
-      });
+      }, 30000);
       const data = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
         model?: string;
