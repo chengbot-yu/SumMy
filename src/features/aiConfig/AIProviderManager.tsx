@@ -21,9 +21,10 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { typography } from '../../theme/glass';
 import { useTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/theme';
-import { fetchModelsFromProvider } from '../../ai/localAiClient';
+import { fetchModelsFromProvider, diagnoseProviderConnection } from '../../ai/localAiClient';
 import {
   deleteLocalProvider,
+  getLocalProviderById,
   getLocalProviders,
   saveLocalProvider,
 } from '../../ai/providerStorage';
@@ -81,9 +82,34 @@ export default function AIProviderManager() {
   const [newModel, setNewModel] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [toast, setToast] = useState('');
+  const [diagnosing, setDiagnosing] = useState(false);
 
   const showToast = (message: string) => {
     setToast(message);
+  };
+
+  const handleDiagnose = async () => {
+    const providerId = selectedProviderId || providers[0]?.id;
+    if (!providerId) {
+      showToast('请先添加并选择 AI Provider');
+      return;
+    }
+    const provider = await getLocalProviderById(providerId);
+    if (!provider) {
+      showToast('Provider 不存在');
+      return;
+    }
+    setDiagnosing(true);
+    try {
+      const result = await diagnoseProviderConnection(provider);
+      showToast(result.success
+        ? `连接成功\nProvider: ${result.provider}\nModel: ${result.model}`
+        : `${result.message}\nProvider: ${result.provider}\nModel: ${result.model}`);
+    } catch {
+      showToast('诊断失败，请检查网络');
+    } finally {
+      setDiagnosing(false);
+    }
   };
 
   const enterAnim = useRef(new Animated.Value(0)).current;
@@ -575,6 +601,10 @@ export default function AIProviderManager() {
             </AnimatedPressable>
           </Animated.View>
         ) : null}
+
+        <AnimatedPressable style={styles.saveBtn} onPress={handleDiagnose} disabled={diagnosing}>
+          <Text style={styles.saveText}>{diagnosing ? '诊断中...' : '测试连接'}</Text>
+        </AnimatedPressable>
 
         <AnimatedPressable style={styles.saveBtn} onPress={handleSaveSelection}>
           <Text style={styles.saveText}>SAVE ROUTING CONFIG</Text>

@@ -28,6 +28,32 @@ export async function testProviderConnection(config: ProviderConfig, message: st
   return client.testConnection(message);
 }
 
+export async function diagnoseProviderConnection(config: ProviderConfig) {
+  const result = await testProviderConnection(config, '请返回一个简短的测试结果');
+  if (result.success) {
+    return {
+      success: true,
+      category: 'ok',
+      provider: config.name,
+      model: result.model ?? config.models[0] ?? '',
+      message: '连接成功',
+    };
+  }
+
+  const err = result.error ?? '';
+  const lower = err.toLowerCase();
+  if (/401|403|api key|authentication|invalid key|unauthorized/i.test(lower)) {
+    return { success: false, category: 'api_key', provider: config.name, model: config.models[0] ?? '', message: 'API Key 错误或没有权限' };
+  }
+  if (/balance|payment|overdue|quota|access denied|账户|余额|欠费/i.test(lower)) {
+    return { success: false, category: 'balance_permission', provider: config.name, model: config.models[0] ?? '', message: '账户余额/权限问题，请检查账号状态' };
+  }
+  if (/model not found|model_not_found|does not exist|invalid model|模型不存在|model.*not.*exist/i.test(lower)) {
+    return { success: false, category: 'model_not_found', provider: config.name, model: config.models[0] ?? '', message: '模型不存在，请检查模型名称' };
+  }
+  return { success: false, category: 'network', provider: config.name, model: config.models[0] ?? '', message: '网络连接失败，请检查 Base URL / 网络' };
+}
+
 export async function analyzeImageWithProvider(
   config: ProviderConfig,
   imageBase64: string,
