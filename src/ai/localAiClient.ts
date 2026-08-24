@@ -137,6 +137,7 @@ export async function generateQuestionWithProvider(
         response_format: { type: 'json_object' },
       }),
     }, 60000);
+    console.log('[ExamAI] response_format sent', JSON.stringify({ type: 'json_object' }));
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
       error?: { message?: string };
@@ -155,6 +156,15 @@ export async function generateQuestionWithProvider(
     if (!content) {
       return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
     }
+    const safePreview = content.slice(0, 100).replace(/(questionText|question|title|answer|solution|correctAnswer)["']?\s*[:=]\s*["'][^"']*/gi, '$1: "<hidden>"');
+    console.log('[ExamAI] response', JSON.stringify({
+      keys: Object.keys(data),
+      contentLength: content.length,
+      preview: safePreview,
+      hasFence: content.includes('```'),
+      startsWithBrace: /^\s*[\[{]/.test(content),
+      hasBrace: content.includes('{'),
+    }));
     return { success: true as const, content };
   };
 
