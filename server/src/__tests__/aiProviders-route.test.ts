@@ -67,6 +67,18 @@ describe('Provider persistence', () => {
     expect(res.body.success).toBe(false);
   });
 
+  it('deletes provider and returns success', async () => {
+    const app = createApp();
+    const post = await request(app).post('/api/ai/providers').send({ name: 'Temp', baseUrl: 'https://x.com/v1', apiKey: 'key', models: ['m'] });
+    const id = post.body.data.id;
+
+    const del = await request(app).delete(`/api/ai/providers/${id}`);
+    expect(del.body.success).toBe(true);
+
+    const get = await request(app).get('/api/ai/providers');
+    expect(get.body.data).toHaveLength(0);
+  });
+
   it('keeps multiple providers without overwriting', async () => {
     const app = createApp();
     await request(app).post('/api/ai/providers').send({ name: 'Deepseek', baseUrl: 'https://api.deepseek.com', apiKey: 'key-a', models: ['deepseek-chat'] });

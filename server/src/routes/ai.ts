@@ -7,30 +7,10 @@
  */
 
 import { Router, type Request, type Response } from 'express';
-import fs from 'fs';
-import path from 'path';
 import { DeepSeekClient } from '../deepseek/client';
+import { decryptApiKey, readProviders } from './aiProviders';
 
 const router = Router();
-
-interface StoredProvider {
-  id: string;
-  name: string;
-  baseUrl: string;
-  apiKey: string;
-  models: string[];
-}
-
-function readProviders(): StoredProvider[] {
-  try {
-    const dataFile = path.resolve(process.cwd(), 'server', 'data', 'aiProviders.json');
-    if (!fs.existsSync(dataFile)) return [];
-    const parsed = JSON.parse(fs.readFileSync(dataFile, 'utf8')) as { providers?: StoredProvider[] };
-    return Array.isArray(parsed.providers) ? parsed.providers : [];
-  } catch {
-    return [];
-  }
-}
 
 /** 创建 DeepSeek Client（延迟初始化，确保 env 已加载）。 */
 let client: DeepSeekClient | null = null;
@@ -86,6 +66,7 @@ router.post('/ai/test', async (req: Request, res: Response) => {
         });
         return;
       }
+      const rawKey = decryptApiKey(provider.encryptedApiKey);
       const model = provider.models[0];
       if (!model) {
         res.status(400).json({
@@ -100,7 +81,7 @@ router.post('/ai/test', async (req: Request, res: Response) => {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${provider.apiKey}`,
+            Authorization: `Bearer ${rawKey}`,
           },
           body: JSON.stringify({
             model,
@@ -117,7 +98,7 @@ router.post('/ai/test', async (req: Request, res: Response) => {
           error?: { message?: string };
         };
         if (!upstream.ok) {
-          const errMsg = data.error?.message ? data.error.message.split(provider.apiKey).join('***') : `上游返回 HTTP ${upstream.status}`;
+          const errMsg = data.error?.message ? data.error.message.split(rawKey).join('***') : `上游返回 HTTP ${upstream.status}`;
           res.json({ success: false, error: { code: 'PROVIDER_TEST_FAILED', message: `当前 Provider 连接失败：${errMsg}` } });
           return;
         }

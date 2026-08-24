@@ -1,14 +1,14 @@
 /**
  * server/src/routes/aiProviders.ts
- * AI Provider 模型列表获取路由。
- *
- * 只负责转发用户提供的 baseUrl + apiKey 到上游 /models 接口。
- * 不打印、不保存 API Key。
+ * AI Provider 配置管理路由。
+ * 支持创建、读取、更新、删除、模型获取。
+ * API Key 使用 AES-256-GCM 加密后落盘，不保存明文。
  */
 
 import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 
 const router = Router();
 
@@ -16,7 +16,8 @@ interface StoredProvider {
   id: string;
   name: string;
   baseUrl: string;
-  apiKey: string;
+  encryptedApiKey: string;
+  maskedKey: string;
   models: string[];
 }
 
@@ -26,6 +27,26 @@ interface UpstreamModel {
 }
 
 const dataFile = path.resolve(process.cwd(), 'server', 'data', 'aiProviders.json');
+
+function getEncryptionKey(): Buffer {
+  const secret = process.env.PROVIDER_ENCRYPTION_KEY || 'summy-local-dev-key';
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+function encryptApiKey(key: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
+  const enc = Buffer.concat([cipher.update(key, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64')}:${tag.toString('base64')}:${enc.toString('base64')}`;
+}
+
+function decryptApiKey(payload: string): string {
+  const [ivB64, tagB64, dataB64] = payload.split(':');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), Buffer.from(ivB64, 'base64'));
+  decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+  return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]).toString('utf8');
+}
 
 function readProviders(): StoredProvider[] {
   try {
@@ -55,7 +76,7 @@ function toSafeProvider(p: StoredProvider) {
     baseUrl: p.baseUrl,
     models: p.models,
     enabled: true,
-    apiKeyMasked: maskKey(p.apiKey),
+    apiKeyMasked: p.maskedKey,
   };
 }
 
@@ -103,7 +124,8 @@ router.post('/providers', (req, res) => {
     id: `provider_${Date.now()}`,
     name: name.trim(),
     baseUrl: baseUrl.trim(),
-    apiKey: apiKey,
+    encryptedApiKey: encryptApiKey(apiKey),
+    maskedKey: maskKey(apiKey),
     models: modelList,
   };
 
@@ -114,6 +136,56 @@ router.post('/providers', (req, res) => {
     res.json({ success: true, data: toSafeProvider(provider) });
   } catch {
     res.status(500).json({ success: false, error: { message: '保存 Provider 配置失败' } });
+  }
+});
+
+router.put('/providers/:id', (req, res) => {
+  const { id } = req.params;
+  const { name, baseUrl, apiKey, models } = (req.body ?? {}) as {
+    name?: unknown;
+    baseUrl?: unknown;
+    apiKey?: unknown;
+    models?: unknown;
+  };
+
+  const providers = readProviders();
+  const idx = providers.findIndex((p) => p.id === id);
+  if (idx < 0) {
+    res.json({ success: false, error: { message: 'Provider不存在' } });
+    return;
+  }
+
+  if (typeof name === 'string' && name.trim()) providers[idx].name = name.trim();
+  if (typeof baseUrl === 'string' && baseUrl.trim()) providers[idx].baseUrl = baseUrl.trim();
+  if (typeof apiKey === 'string' && apiKey.trim()) {
+    providers[idx].encryptedApiKey = encryptApiKey(apiKey);
+    providers[idx].maskedKey = maskKey(apiKey);
+  }
+  if (Array.isArray(models)) {
+    providers[idx].models = models.filter((m): m is string => typeof m === 'string' && m.trim().length > 0).map((m) => m.trim());
+  }
+
+  try {
+    writeProviders(providers);
+    res.json({ success: true, data: toSafeProvider(providers[idx]) });
+  } catch {
+    res.status(500).json({ success: false, error: { message: '更新 Provider 配置失败' } });
+  }
+});
+
+router.delete('/providers/:id', (req, res) => {
+  const { id } = req.params;
+  const providers = readProviders();
+  const next = providers.filter((p) => p.id !== id);
+  if (next.length === providers.length) {
+    res.json({ success: false, error: { message: 'Provider不存在' } });
+    return;
+  }
+  try {
+    writeProviders(next);
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ success: false, error: { message: '删除 Provider 失败' } });
   }
 });
 
@@ -151,7 +223,6 @@ router.post('/providers/fetch-models', async (req, res) => {
     } catch {
       // 忽略非 JSON 响应
     }
-    // 脱敏：避免上游错误信息泄露 API Key
     upstreamMessage = upstreamMessage.split(apiKey).join('***');
     res.json({ success: false, error: { message: upstreamMessage } });
     return;
@@ -175,4 +246,5 @@ router.post('/providers/fetch-models', async (req, res) => {
   });
 });
 
+export { decryptApiKey, readProviders };
 export default router;
