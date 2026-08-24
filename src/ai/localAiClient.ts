@@ -85,8 +85,13 @@ export async function analyzeReviewWithProvider(
       if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
       return { success: false, error: `HTTP ${res.status}: ${msg}` };
     }
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) return { success: false, error: 'AI Provider 返回空结果' };
+    if (!Array.isArray(data.choices) || data.choices.length === 0) {
+      return { success: false, error: 'AI模型未返回 choices，请检查中转站响应' };
+    }
+    const content = data.choices[0]?.message?.content;
+    if (!content) {
+      return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
+    }
     return { success: true, content };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
@@ -123,8 +128,13 @@ export async function generateQuestionWithProvider(
       if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
       return { success: false, error: `HTTP ${res.status}: ${msg}` };
     }
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) return { success: false, error: 'AI Provider 返回空结果' };
+    if (!Array.isArray(data.choices) || data.choices.length === 0) {
+      return { success: false, error: 'AI模型未返回 choices，请检查中转站响应' };
+    }
+    const content = data.choices[0]?.message?.content;
+    if (!content) {
+      return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
+    }
     return { success: true, content };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {

@@ -75,4 +75,25 @@ describe('Local AI Provider Client', () => {
     const url = (global.fetch as jest.Mock).mock.calls[0][0] as string;
     expect(url).toContain('b.example.com');
   });
+
+  it('generate question returns clear error when choices empty', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [] }) as unknown as typeof fetch;
+    const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('choices');
+  });
+
+  it('generate question returns clear error when message empty', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{}] }) as unknown as typeof fetch;
+    const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('未返回生成内容');
+  });
+
+  it('generate question returns clear error when content empty string', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '' } }] }) as unknown as typeof fetch;
+    const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('未返回生成内容');
+  });
 });
