@@ -20,8 +20,12 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { typography } from '../../theme/glass';
 import { useTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/theme';
-import { API_BASE_URL } from '../../api/config';
 import { fetchModelsFromProvider } from '../../ai/localAiClient';
+import {
+  deleteLocalProvider,
+  getLocalProviders,
+  saveLocalProvider,
+} from '../../ai/providerStorage';
 import { getDatabase } from '../../database/db';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
 
@@ -122,10 +126,8 @@ export default function AIProviderManager() {
   const refresh = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/ai/providers`);
-      const json = (await res.json()) as { data?: SafeAIProvider[] };
-      const list = json.data ?? [];
-      setProviders(list);
+      const list = await getLocalProviders();
+      setProviders(list.map((p) => ({ ...p, enabled: true })));
       const db = await getDatabase();
       const repo = new SettingsRepository(db);
       const [savedProviderId, savedModel, visionPid, visionModel, analysisPid, analysisModel] = await Promise.all([
@@ -200,20 +202,14 @@ export default function AIProviderManager() {
           .split(',')
           .map((m) => m.trim())
           .filter((m) => m.length > 0);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/ai/providers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), baseUrl: baseUrl.trim(), apiKey, models: modelList }),
-        signal: controller.signal,
+      await saveLocalProvider({
+        id: `provider_${Date.now()}`,
+        name: name.trim(),
+        baseUrl: baseUrl.trim(),
+        apiKey,
+        models: modelList,
       });
-      const json = (await res.json()) as { success?: boolean; error?: { message?: string } };
-      if (!json.success) {
-        Alert.alert('添加失败', json.error?.message ?? '未知错误');
-        return;
-      }
       setName('');
       setBaseUrl('');
       setApiKey('');
@@ -224,10 +220,8 @@ export default function AIProviderManager() {
       setShowAdd(false);
       await refresh();
     } catch (err) {
-      const msg = err instanceof Error && err.name === 'AbortError' ? '添加超时，请重试' : '网络连接异常';
+      const msg = err instanceof Error ? err.message : '保存失败';
       Alert.alert('添加失败', msg);
-    } finally {
-      clearTimeout(timer);
     }
   };
 
@@ -239,9 +233,8 @@ export default function AIProviderManager() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const res = await fetch(`${API_BASE_URL}/api/ai/providers/${id}`, { method: 'DELETE' });
-            const json = (await res.json()) as { success?: boolean };
-            if (!json.success) {
+            const ok = await deleteLocalProvider(id);
+            if (!ok) {
               Alert.alert('删除失败', 'Provider 不存在');
               return;
             }

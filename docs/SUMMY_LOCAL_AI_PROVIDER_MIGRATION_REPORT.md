@@ -61,7 +61,39 @@ App → Local AI Provider Adapter → 用户 Provider → AI
 - 当前 Release 仍依赖 server。
 - 完成全部迁移后，Release 不再依赖固定服务器地址。
 
-## 7. 结论
+## 7. Phase 10.6.1 Complete Local Provider Migration
 
-- Provider Adapter 层与模型获取已迁移到本地。
-- 连接测试、图片分析、Provider 存储仍需下一阶段继续迁移。
+### 已完成
+- ✅ AI 连接测试迁移到本地：
+  - App → `{baseUrl}/chat/completions` 直接调用
+  - 使用当前 Provider 的 baseUrl / model / apiKey
+- ✅ Vision Analyze 迁移到本地：
+  - App → `{baseUrl}/chat/completions`
+  - 使用 `image_url` + text prompt
+  - 错误分类：网络 / 模型不支持图片 / 空结果 / 解析失败
+- ✅ Provider 配置迁移到本地：
+  - 使用 `expo-secure-store` 存储 Provider 列表
+  - API Key 不进入 AsyncStorage 明文
+  - 创建 / 读取 / 删除全部本地完成
+- ✅ `AIProviderManager` 不再依赖 server Provider CRUD
+- ✅ `ProfileScreen` 连接测试不再依赖 server
+- ✅ `MistakeDetailScreen` 图片分析不再依赖 server
+
+### 新增测试
+- Local Connection Test
+- Local Vision Test
+- Provider Storage Test
+- 合计：24/24 通过
+
+### 仍依赖 server 的 AI 功能
+- ⚠️ `analyzeReview`（人工确认后重新分析）仍调用 `/api/ai/analyze/review`
+- ⚠️ `generateSimilarQuestion` 仍调用 `/api/ai/question`
+- ⚠️ `modelConfig` 的 vision/text test-config 仍调用 server
+- ⚠️ `aiConfigState.loadCurrentAIState` 仍调用 `/api/ai/providers`（可改为本地）
+- ⚠️ `PROD_BASE_URL` 仍在 `api/config.ts` 中，但主 AI 调用链已不再依赖它
+
+## 8. 结论
+
+- 核心 AI 调用链（连接测试 / 模型获取 / 图片分析 / Provider 管理）已完成本地化。
+- 剩余 review / question / test-config 等辅助 AI 接口仍依赖 server，需后续按需迁移。
+- Release 不再依赖 server 的主 AI 路径已达成。

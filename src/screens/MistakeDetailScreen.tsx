@@ -19,8 +19,10 @@ import { getDatabase } from '../database/db';
 import { SettingsRepository } from '../database/repositories/SettingsRepository';
 import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 import { ImageRecordRepository } from '../database/repositories/ImageRecordRepository';
-import { analyzeQuestion, analyzeReview } from '../api/ai';
-import { loadImageModelConfig } from '../features/aiConfig/modelConfig';
+import { analyzeReview } from '../api/ai';
+import { getLocalProviderById } from '../ai/providerStorage';
+import { analyzeImageWithProvider } from '../ai/localAiClient';
+
 import type { MistakeStackParamList } from '../navigation/MistakeStack';
 import { VisionReviewScreen, type VisionReviewPayload } from '../features/vision/ui/VisionReviewScreen';
 import {
@@ -272,12 +274,37 @@ export default function MistakeDetailScreen() {
       const imageFile = new File(firstImageUri);
       const imageBase64 = imageFile.base64Sync();
 
-      const subjectName = subjectNameOf(data.subjectId);
       const db = await getDatabase();
-      const imageConfig = await loadImageModelConfig(db);
       const settingsRepo = new SettingsRepository(db);
       const providerId = await settingsRepo.get('ai_selected_provider_id');
-      const result = await analyzeQuestion(imageBase64, subjectName, imageConfig, providerId ?? undefined);
+      const provider = providerId ? await getLocalProviderById(providerId) : null;
+      if (!provider) {
+        Alert.alert('分析失败', '请先配置并选择 AI Provider');
+        setAnalyzing(false);
+        return;
+      }
+      const localResult = await analyzeImageWithProvider(provider, imageBase64, 'image/jpeg');
+      if (!localResult.success || !localResult.content) {
+        Alert.alert('分析失败', localResult.error ?? 'AI Provider 调用失败');
+        setAnalyzing(false);
+        return;
+      }
+      let parsedVision: Record<string, unknown>;
+      try {
+        parsedVision = JSON.parse(localResult.content) as Record<string, unknown>;
+      } catch {
+        Alert.alert('分析失败', 'AI Provider 返回结果无法解析');
+        setAnalyzing(false);
+        return;
+      }
+      const result = {
+        success: true,
+        data: {
+          visionResult: parsedVision,
+          visionModel: localResult.model,
+          analysisResult: undefined,
+        },
+      } as unknown as import('../api/ai').AnalyzeResult;
 
       if (result.success) {
         // Phase 7.11：高风险 → 进入人工确认（不直接保存）

@@ -26,7 +26,8 @@ import { GlassBackdrop } from '../components/GlassBackdrop';
 import { typography } from '../theme/glass';
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemeColors, ThemeMode } from '../theme/theme';
-import { testAiConnection } from '../api/ai';
+import { getLocalProviderById } from '../ai/providerStorage';
+import { testProviderConnection } from '../ai/localAiClient';
 import { getDatabase } from '../database/db';
 import { SettingsRepository } from '../database/repositories/SettingsRepository';
 import {
@@ -76,14 +77,16 @@ export default function ProfileScreen() {
       const db = await getDatabase();
       const repo = new SettingsRepository(db);
       const providerId = await repo.get('ai_selected_provider_id');
-      const result = await testAiConnection('请返回一个简短的测试结果', providerId ?? undefined);
+      const provider = providerId ? await getLocalProviderById(providerId) : null;
+      if (!provider) {
+        Alert.alert('AI 连接测试失败', '请先配置并选择 AI Provider');
+        return;
+      }
+      const result = await testProviderConnection(provider, '请返回一个简短的测试结果');
       if (result.success) {
-        Alert.alert(
-          'AI 连接测试成功',
-          `模型：${result.data?.model ?? 'unknown'}\n\n${result.data?.content ?? '无内容'}`,
-        );
+        Alert.alert('AI 连接测试成功', `模型：${result.model ?? 'unknown'}`);
       } else {
-        Alert.alert('AI 连接测试失败', result.error?.message ?? '未知错误');
+        Alert.alert('AI 连接测试失败', result.error ?? '未知错误');
       }
     } catch {
       Alert.alert('AI 连接测试失败', '网络连接异常');
