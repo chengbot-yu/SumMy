@@ -26,6 +26,16 @@ export interface WrongQuestionRecord {
   updatedAt: string;
 }
 
+export interface WrongQuestionSearchRow {
+  id: string;
+  subjectId: SubjectId;
+  title: string;
+  extractedText: string;
+  visionResult: string;
+  knowledgePoints: string;
+  createdAt: string;
+}
+
 /** 行 → 记录：snake_case → camelCase。 */
 function toRecord(row: WrongQuestionRow): WrongQuestionRecord {
   return {
@@ -245,5 +255,30 @@ export class WrongQuestionRepository {
       `UPDATE wrong_questions SET ${sets.join(', ')} WHERE id = ?`,
       ...values,
     );
+  }
+
+  /** 本地搜索：标题 / OCR 文本 / Vision 结果 / 知识点。 */
+  async search(keyword: string): Promise<WrongQuestionSearchRow[]> {
+    const like = `%${keyword}%`;
+    const rows = await this.db.getAllAsync<WrongQuestionRow>(
+      `SELECT id, subject_id, title, extracted_text, vision_result, knowledge_points, created_at
+       FROM wrong_questions
+       WHERE title LIKE ? OR extracted_text LIKE ? OR vision_result LIKE ? OR knowledge_points LIKE ?
+       ORDER BY updated_at DESC
+       LIMIT 50`,
+      like,
+      like,
+      like,
+      like,
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      subjectId: row.subject_id as SubjectId,
+      title: row.title,
+      extractedText: row.extracted_text,
+      visionResult: row.vision_result,
+      knowledgePoints: row.knowledge_points,
+      createdAt: row.created_at,
+    }));
   }
 }

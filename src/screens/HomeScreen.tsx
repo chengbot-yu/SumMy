@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,13 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const enterAnim = useRef(new Animated.Value(0)).current;
+  const [searchText, setSearchText] = useState('');
+
+  const submitSearch = () => {
+    const keyword = searchText.trim();
+    if (!keyword) return;
+    (navigation as any).navigate('Search', { keyword });
+  };
 
   useEffect(() => {
     Animated.timing(enterAnim, { toValue: 1, duration: 600, useNativeDriver: true }).start();
@@ -71,10 +78,20 @@ export default function HomeScreen() {
         </Animated.View>
 
         <Animated.View style={stagger(2)}>
-          <GlassCard style={{ padding: 16, marginTop: 24, marginBottom: 28 }} pointerEvents="none">
+          <GlassCard style={{ padding: 16, marginTop: 24, marginBottom: 28 }}>
             <View style={styles.searchRow}>
               <Ionicons name="search" size={18} color={theme.textMuted} />
-              <Text style={[styles.searchText, typography.bodyMedium]}>搜索错题、知识点、试卷…</Text>
+              <TextInput
+                style={[styles.searchInput, typography.bodyMedium]}
+                value={searchText}
+                onChangeText={setSearchText}
+                onSubmitEditing={submitSearch}
+                placeholder="搜索错题、知识点、试卷…"
+                placeholderTextColor={theme.textMuted}
+                returnKeyType="search"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
             </View>
           </GlassCard>
         </Animated.View>
@@ -121,7 +138,7 @@ const createStyles = (theme: ThemeColors) =>
     dashboardValue: { color: theme.primary },
     dashboardLabel: { color: theme.textSecondary, marginTop: 4 },
     searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    searchText: { color: theme.textSecondary, flex: 1 },
+    searchInput: { color: theme.text, flex: 1, padding: 0 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     gridItem: { width: '48%' },
     shortcutPressable: { width: '100%' },

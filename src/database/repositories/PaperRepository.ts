@@ -114,4 +114,13 @@ export class PaperRepository {
   async deletePaper(id: string): Promise<void> {
     await this.db.runAsync('DELETE FROM papers WHERE id = ?', id);
   }
+
+  /** 本地搜索：试卷标题。 */
+  async search(keyword: string): Promise<PaperRecord[]> {
+    const rows = await this.db.getAllAsync<PaperRow>(
+      'SELECT * FROM papers WHERE title LIKE ? ORDER BY updated_at DESC LIMIT 20',
+      `%${keyword}%`,
+    );
+    return rows.map(toRecord);
+  }
 }
