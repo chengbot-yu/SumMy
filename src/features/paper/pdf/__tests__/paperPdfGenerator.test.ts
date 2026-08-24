@@ -198,6 +198,14 @@ describe('generatePaperPdf —— PDF 生成', () => {
     expect(result.uri).toBe('file:///pdf/paper.pdf');
   });
 
+  test('PDF 生成前拦截 AI 污染文本', async () => {
+    const contaminated = makeSnapshot({ questionText: '我们根据原题生成一道类似题…' });
+    await expect(generatePaperPdf(makeInput([{ sortOrder: 0, snapshot: contaminated }]), { printer: mockPrint as never }))
+      .rejects.toThrow(PaperPdfError);
+    await expect(generatePaperPdf(makeInput([{ sortOrder: 0, snapshot: contaminated }]), { printer: mockPrint as never }))
+      .rejects.toThrow(/禁止写入 PDF/);
+  });
+
   test('PDF 生成失败 → PaperPdfError（明确错误）', async () => {
     const failingPrint = { printToFileAsync: jest.fn().mockRejectedValue(new Error('print engine down')) };
     await expect(generatePaperPdf(makeInput(), { printer: failingPrint as never }))

@@ -224,12 +224,25 @@ export interface PaperPdfGenerateOptions {
  * 生成 A4 PDF 文件（空试卷禁止生成；单题图片失败不影响整卷）。
  * 返回 PDF 文件 URI（printToFileAsync 输出）。
  */
+const AI_CONTAMINATION_KEYWORDS = ['我们根据', '生成一道', '类似题', '以下是', '分析', '思路'];
+
+function hasAiContamination(text: string): boolean {
+  return AI_CONTAMINATION_KEYWORDS.some((kw) => text.includes(kw));
+}
+
 export async function generatePaperPdf(
   input: PaperPdfInput,
   opts: PaperPdfGenerateOptions = {},
 ): Promise<PaperPdfResult> {
   if (!input.questions || input.questions.length === 0) {
     throw new PaperPdfError('空试卷：没有题目，禁止生成 PDF');
+  }
+
+  for (const q of input.questions) {
+    if (hasAiContamination(q.snapshot.questionText)) {
+      console.log('[PaperGuard] blocked_ai_generated_text=true');
+      throw new PaperPdfError('检测到 AI 生成说明文字，禁止写入 PDF');
+    }
   }
 
   // 试卷为纯文字排版，不读取任何图片
