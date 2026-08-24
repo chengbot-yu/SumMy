@@ -1,0 +1,117 @@
+/**
+ * src/ai/providers/OpenAICompatibleProvider.ts
+ * OpenAI-compatible Provider 客户端，支持 DeepSeek / Qwen / 中转站。
+ */
+
+import type {
+  AIProviderClient,
+  AnalyzeImageResult,
+  ModelInfo,
+  ProviderConfig,
+  TestConnectionResult,
+} from './types';
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, '');
+}
+
+function authHeaders(apiKey: string): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${apiKey}`,
+  };
+}
+
+export class OpenAICompatibleProvider implements AIProviderClient {
+  constructor(private readonly config: ProviderConfig) {}
+
+  async fetchModels(): Promise<ModelInfo[]> {
+    const res = await fetch(`${normalizeBaseUrl(this.config.baseUrl)}/models`, {
+      method: 'GET',
+      headers: authHeaders(this.config.apiKey),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      throw new Error(`获取模型失败: HTTP ${res.status}`);
+    }
+    const json = (await res.json()) as { data?: Array<{ id?: string; name?: string }> };
+    return (json.data ?? [])
+      .map((m) => ({ id: m.id ?? '', name: m.name ?? m.id ?? '' }))
+      .filter((m) => m.id.length > 0);
+  }
+
+  async testConnection(message: string): Promise<TestConnectionResult> {
+    try {
+      const model = this.config.models[0];
+      if (!model) {
+        return { success: false, error: '当前 Provider 没有可用模型' };
+      }
+      const res = await fetch(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
+        method: 'POST',
+        headers: authHeaders(this.config.apiKey),
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: message }],
+          max_tokens: 64,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = (await res.json()) as { model?: string; error?: { message?: string } };
+      if (!res.ok) {
+        return { success: false, error: data.error?.message ?? `HTTP ${res.status}` };
+      }
+      return { success: true, model: data.model ?? model };
+    } catch {
+      return { success: false, error: '网络连接失败或超时' };
+    }
+  }
+
+  async analyzeImage(imageBase64: string, mimeType: string, prompt: string): Promise<AnalyzeImageResult> {
+    try {
+      const model = this.config.models[0];
+      if (!model) {
+        return { success: false, error: '当前 Provider 没有可用模型' };
+      }
+      // OpenAI-compatible vision 使用 content 数组
+      const body = {
+        model,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+            ],
+          },
+        ],
+        max_tokens: 2048,
+        temperature: 0,
+      };
+      const res = await fetch(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
+        method: 'POST',
+        headers: authHeaders(this.config.apiKey),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        model?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        const msg = data.error?.message ?? `HTTP ${res.status}`;
+        if (msg.includes('image') || msg.includes('vision') || msg.includes('multimodal')) {
+          return { success: false, error: '当前模型不支持图片识别' };
+        }
+        return { success: false, error: msg };
+      }
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) {
+        return { success: false, error: '当前模型返回空结果' };
+      }
+      return { success: true, content, model: data.model ?? model };
+    } catch {
+      return { success: false, error: '网络连接失败或超时' };
+    }
+  }
+}

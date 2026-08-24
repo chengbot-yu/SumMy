@@ -21,6 +21,7 @@ import { typography } from '../../theme/glass';
 import { useTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/theme';
 import { API_BASE_URL } from '../../api/config';
+import { fetchModelsFromProvider } from '../../ai/localAiClient';
 import { getDatabase } from '../../database/db';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
 
@@ -169,23 +170,14 @@ export default function AIProviderManager() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/ai/providers/fetch-models`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey }),
-        signal: controller.signal,
-      });
-      const json = (await res.json()) as { success?: boolean; data?: { models?: string[] }; error?: { message?: string } };
-      if (!json.success || !json.data) {
-        setModelsError(json.error?.message ?? '无法获取模型列表');
-        return;
-      }
-      const list = json.data.models ?? [];
+      const models = await fetchModelsFromProvider(baseUrl.trim(), apiKey);
+      const list = models.map((m) => m.id);
       setFetchedModels(list);
       if (list.length > 0) {
         setNewModel(list[0]);
         setModels(list[0]);
       }
+      setModelsError('');
     } catch (err) {
       const msg = err instanceof Error && err.name === 'AbortError' ? '获取模型列表超时' : '网络连接异常，无法获取模型列表';
       setModelsError(msg);
