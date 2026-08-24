@@ -207,6 +207,7 @@ export async function generatePaper(
 
   // ── 4. 数量截断 + snapshot 构建（含图片引用）──
   const finalRows = ordered.slice(0, input.questionCount);
+  console.log(`[Paper] source=${input.aiGenerate ? 'ai_generation' : 'mistake_repository'} ai_called=${input.aiGenerate ? true : false} question_count=${finalRows.length}`);
   const items: Array<{ wrongQuestionId: string; snapshot: PaperQuestionSnapshot }> = [];
   if (input.aiGenerate) {
     const provider = await getActiveProviderConfig(db);
