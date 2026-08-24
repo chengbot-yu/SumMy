@@ -265,6 +265,28 @@ describe('paperGenerator —— 规则组卷引擎', () => {
     await expect(generatePaper({ subject: 'math', questionCount: 0 }, deps)).rejects.toThrow(/questionCount/);
   });
 
+  test('非 AI 模式不调用 AI 生成', async () => {
+    const rows = [makeWrongRow({ id: 'wq-noai', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockClear();
+
+    await generatePaper({ subject: 'math', questionCount: 1 }, deps);
+
+    expect(generateQuestionWithProvider).not.toHaveBeenCalled();
+  });
+
+  test('question_count 更新为实际题目数', async () => {
+    const rows = [
+      makeWrongRow({ id: 'wq-c1', vision_result: JSON.stringify({ questionText: '题1', options: [], questionType: 'choice', correctAnswer: 'A' }), knowledge_points: '["x"]' }),
+      makeWrongRow({ id: 'wq-c2', vision_result: JSON.stringify({ questionText: '题2', options: [], questionType: 'choice', correctAnswer: 'B' }), knowledge_points: '["x"]' }),
+    ];
+    const { deps, paperRepo } = makeDeps({ rowsBySubject: rows });
+
+    await generatePaper({ subject: 'math', questionCount: 2 }, deps);
+
+    expect(paperRepo.updateQuestionCount).toHaveBeenCalledWith(expect.any(String), 2);
+  });
+
   test('aiGenerate 时 sourceQuestion 传给 AI', async () => {
     const rows = [makeWrongRow({ id: 'wq-ai', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
     const { deps } = makeDeps({ rowsBySubject: rows });
