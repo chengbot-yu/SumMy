@@ -229,6 +229,12 @@ export async function generatePaper(
       if (!gen.success || !gen.content) {
         throw new PaperGenerationError(`AI 生成题目失败: ${gen.error ?? '未知错误'}`);
       }
+      // 开发诊断：只记录安全信息，不记录用户错题原文
+      const rawPreview = gen.content
+        .slice(0, 200)
+        .replace(/(questionText|question|title|answer|solution|correctAnswer)["']?\s*[:=]\s*["'][^"']*/gi, '$1: "<hidden>"');
+      console.log('[ExamAI] raw', JSON.stringify({ length: gen.content.length, preview: rawPreview }));
+
       let raw: unknown;
       try {
         raw = parseProviderJson(gen.content);
@@ -254,14 +260,22 @@ export async function generatePaper(
       if (Array.isArray(normalized)) {
         normalized = (normalized[0] ?? {}) as Record<string, unknown>;
       }
-      if (normalized.data && typeof normalized.data === 'object' && !Array.isArray(normalized.data) && (normalized.data as Record<string, unknown>).questionText) {
+      if (normalized.data && typeof normalized.data === 'object' && !Array.isArray(normalized.data)) {
         normalized = normalized.data as Record<string, unknown>;
       }
       if (!normalized.questionText && Array.isArray(normalized.questions) && (normalized.questions as unknown[]).length > 0) {
         normalized = (normalized.questions as Record<string, unknown>[])[0] ?? {};
       }
 
-      const generated = normalized as {
+      // 字段映射：question/title → questionText；correctAnswer/solution → answer；choices → options
+      const mapped: Record<string, unknown> = { ...normalized };
+      if (!mapped.questionText && typeof mapped.question === 'string') mapped.questionText = mapped.question;
+      if (!mapped.questionText && typeof mapped.title === 'string') mapped.questionText = mapped.title;
+      if (!mapped.answer && typeof mapped.correctAnswer === 'string') mapped.answer = mapped.correctAnswer;
+      if (!mapped.answer && typeof mapped.solution === 'string') mapped.answer = mapped.solution;
+      if (!mapped.options && Array.isArray(mapped.choices)) mapped.options = mapped.choices;
+
+      const generated = mapped as {
         subjectId?: string;
         questionText?: string;
         options?: Array<{ label?: string; text?: string }>;
@@ -269,8 +283,11 @@ export async function generatePaper(
         difficulty?: number;
         questionType?: string;
       };
-      if (!generated.questionText) {
-        throw new PaperGenerationError('AI 生成题目缺少题干');
+      const missing: string[] = [];
+      if (!generated.questionText) missing.push('questionText');
+      if (!generated.answer) missing.push('answer');
+      if (missing.length > 0) {
+        throw new PaperGenerationError(`AI返回成功，但题目字段缺失: ${missing.join('、')}`);
       }
       if (generated.subjectId && generated.subjectId !== row.subject_id) {
         throw new PaperGenerationError('AI 生成题目科目与原错题不一致，已取消保存');
@@ -278,10 +295,10 @@ export async function generatePaper(
       items.push({
         wrongQuestionId: row.id,
         snapshot: {
-          questionText: generated.questionText,
+          questionText: generated.questionText!,
           options: (generated.options ?? []).filter((o): o is { label: string; text: string } => typeof o.label === 'string' && typeof o.text === 'string'),
           image: null,
-          answer: generated.answer ?? material.correctAnswer,
+          answer: generated.answer!,
           knowledgePoints: material.knowledgePoints,
           difficulty: typeof generated.difficulty === 'number' ? generated.difficulty : material.difficulty,
         },

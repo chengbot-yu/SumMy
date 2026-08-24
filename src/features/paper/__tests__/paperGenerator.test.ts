@@ -319,6 +319,22 @@ describe('paperGenerator —— 规则组卷引擎', () => {
     await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
   });
 
+  test('aiGenerate 字段映射 question/title/choices/correctAnswer', async () => {
+    const rows = [makeWrongRow({ id: 'wq-map', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: JSON.stringify({ title: '变式题', choices: [{ label: 'A', text: '1' }], correctAnswer: 'x=1' }) });
+
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).resolves.toBeDefined();
+  });
+
+  test('aiGenerate 字段缺失时明确报错', async () => {
+    const rows = [makeWrongRow({ id: 'wq-miss', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
+    const { deps } = makeDeps({ rowsBySubject: rows });
+    (generateQuestionWithProvider as jest.Mock).mockResolvedValue({ success: true, content: JSON.stringify({ foo: 'bar' }) });
+
+    await expect(generatePaper({ subject: 'math', questionCount: 1, aiGenerate: true }, deps)).rejects.toThrow('AI返回成功，但题目字段缺失');
+  });
+
   test('aiGenerate 非法 JSON 明确报错', async () => {
     const rows = [makeWrongRow({ id: 'wq-bad', vision_result: JSON.stringify({ questionText: '求最小值', options: [], questionType: 'calculation', correctAnswer: 'x=2' }), knowledge_points: '["二次函数"]' })];
     const { deps } = makeDeps({ rowsBySubject: rows });
