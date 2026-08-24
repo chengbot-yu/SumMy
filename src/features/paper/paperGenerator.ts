@@ -240,7 +240,7 @@ export async function generatePaper(
       try {
         generated = parseProviderJson(gen.content) as typeof generated;
       } catch {
-        throw new PaperGenerationError('AI 生成题目返回内容无法解析');
+        throw new PaperGenerationError('AI返回格式无法解析，请检查模型输出格式');
       }
       if (!generated.questionText) {
         throw new PaperGenerationError('AI 生成题目缺少题干');
