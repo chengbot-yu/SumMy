@@ -276,14 +276,22 @@ export default function MistakeDetailScreen() {
 
       const db = await getDatabase();
       const settingsRepo = new SettingsRepository(db);
-      const providerId = await settingsRepo.get('ai_selected_provider_id');
-      const provider = providerId ? await getLocalProviderById(providerId) : null;
+      const [providerId, visionProviderId, visionModel, selectedModel] = await Promise.all([
+        settingsRepo.get('ai_selected_provider_id'),
+        settingsRepo.get('ai_vision_provider_id'),
+        settingsRepo.get('ai_vision_model'),
+        settingsRepo.get('ai_selected_model'),
+      ]);
+      const targetProviderId = visionProviderId || providerId;
+      const targetModel = visionModel || selectedModel || '';
+      const provider = targetProviderId ? await getLocalProviderById(targetProviderId) : null;
       if (!provider) {
         Alert.alert('分析失败', '请先配置并选择 AI Provider');
         setAnalyzing(false);
         return;
       }
-      const localResult = await analyzeImageWithProvider(provider, imageBase64, 'image/jpeg');
+      const visionProvider = targetModel ? { ...provider, models: [targetModel] } : provider;
+      const localResult = await analyzeImageWithProvider(visionProvider, imageBase64, 'image/jpeg');
       if (!localResult.success || !localResult.content) {
         Alert.alert('分析失败', localResult.error ?? 'AI Provider 调用失败');
         setAnalyzing(false);

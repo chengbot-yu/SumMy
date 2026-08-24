@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { GlassCard } from '../../components/GlassCard';
+import { GlassToast } from '../../components/GlassToast';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { StatusBadge } from '../../components/StatusBadge';
 import { typography } from '../../theme/glass';
@@ -79,6 +80,11 @@ export default function AIProviderManager() {
   const [modelsError, setModelsError] = useState('');
   const [newModel, setNewModel] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const showToast = (message: string) => {
+    setToast(message);
+  };
 
   const enterAnim = useRef(new Animated.Value(0)).current;
   const floatAnims = useRef<Animated.Value[]>([]).current;
@@ -282,32 +288,38 @@ export default function AIProviderManager() {
   };
 
   const handleSaveSelection = async () => {
-    if (visionProviderId && visionModel && isVisionUnsupported(visionModel)) {
-      Alert.alert('无法保存', '当前模型不支持图片识别，请选择支持 Vision 的模型');
+    // 未单独选择 Vision / Analysis 时，回退到当前激活 Provider/Model
+    const effVisionProviderId = visionProviderId || selectedProviderId;
+    const effVisionModel = visionModel || selectedModel;
+    const effAnalysisProviderId = analysisProviderId || selectedProviderId;
+    const effAnalysisModel = analysisModel || selectedModel;
+
+    if (effVisionProviderId && effVisionModel && isVisionUnsupported(effVisionModel)) {
+      showToast('当前模型不支持图片识别，请选择支持 Vision 的模型');
       return;
     }
     try {
       const db = await getDatabase();
       const repo = new SettingsRepository(db);
 
-      if (visionProviderId && visionModel) {
-        await repo.set('ai_vision_provider_id', visionProviderId);
-        await repo.set('ai_vision_model', visionModel);
+      if (effVisionProviderId && effVisionModel) {
+        await repo.set('ai_vision_provider_id', effVisionProviderId);
+        await repo.set('ai_vision_model', effVisionModel);
       }
-      if (analysisProviderId && analysisModel) {
-        await repo.set('ai_analysis_provider_id', analysisProviderId);
-        await repo.set('ai_analysis_model', analysisModel);
+      if (effAnalysisProviderId && effAnalysisModel) {
+        await repo.set('ai_analysis_provider_id', effAnalysisProviderId);
+        await repo.set('ai_analysis_model', effAnalysisModel);
       }
       if (selectedProviderId && selectedModel) {
         await repo.set('ai_selected_provider_id', selectedProviderId);
         await repo.set('ai_selected_model', selectedModel);
       }
 
-      const visionText = visionProviderId ? `${visionProviderId}/${visionModel}` : '未配置';
-      const analysisText = analysisProviderId ? `${analysisProviderId}/${analysisModel}` : '未配置';
-      Alert.alert('已保存', `Vision: ${visionText}\nAnalysis: ${analysisText}`);
+      const visionText = effVisionProviderId ? `${effVisionProviderId}/${effVisionModel}` : '未配置';
+      const analysisText = effAnalysisProviderId ? `${effAnalysisProviderId}/${effAnalysisModel}` : '未配置';
+      showToast(`Vision: ${visionText}\nAnalysis: ${analysisText}`);
     } catch {
-      Alert.alert('保存失败', '无法写入本地配置');
+      showToast('保存失败：无法写入本地配置');
     }
   };
 
@@ -381,6 +393,14 @@ export default function AIProviderManager() {
                 onPress={() => {
                   setSelectedProviderId(p.id);
                   setSelectedModel(p.models[0] ?? '');
+                  if (!visionProviderId) {
+                    setVisionProviderId(p.id);
+                    setVisionModel(p.models[0] ?? '');
+                  }
+                  if (!analysisProviderId) {
+                    setAnalysisProviderId(p.id);
+                    setAnalysisModel(p.models[0] ?? '');
+                  }
                 }}
               >
                 <Text style={styles.selectBtnText}>{active ? 'ACTIVE' : 'SELECT'}</Text>
@@ -560,6 +580,7 @@ export default function AIProviderManager() {
           <Text style={styles.saveText}>SAVE ROUTING CONFIG</Text>
         </AnimatedPressable>
       </ScrollView>
+      <GlassToast visible={toast.length > 0} message={toast} onHide={() => setToast('')} />
     </View>
   );
 }
