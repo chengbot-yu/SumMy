@@ -235,6 +235,13 @@ export async function generatePaper(
         .replace(/(questionText|question|title|answer|solution|correctAnswer)["']?\s*[:=]\s*["'][^"']*/gi, '$1: "<hidden>"');
       console.log('[ExamAI] raw', JSON.stringify({ length: gen.content.length, preview: rawPreview }));
 
+      // 开发诊断：parser 入口信息
+      console.log('[ExamAI] parser entry', JSON.stringify({
+        contentType: typeof gen.content,
+        isArray: Array.isArray(gen.content),
+        contentLength: typeof gen.content === 'string' ? gen.content.length : undefined,
+      }));
+
       let raw: unknown;
       try {
         raw = parseProviderJson(gen.content);
