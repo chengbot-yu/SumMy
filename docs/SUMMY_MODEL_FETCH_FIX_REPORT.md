@@ -96,10 +96,35 @@ POST /api/ai/providers/fetch-models
   - 原因：点击初始化 Provider 时后端返回 `路由不存在: POST /api/ai/providers`
   - 这是另一个缺失的后端路由（Add Provider API），不属于本次 Model Fetch 修复范围
 
-## 8. 结论
+## 8. Provider Persistence Fix
+
+### 缺失接口原因
+- 前端 `AIProviderManager` 调用 `GET /api/ai/providers` 与 `POST /api/ai/providers`
+- 之前后端只实现了 `fetch-models`，未实现 Provider 配置读写接口
+- 因此初始化 Provider 时返回 `路由不存在: POST /api/ai/providers`
+
+### 修改文件
+- `server/src/routes/aiProviders.ts`
+  - 新增 `GET /api/ai/providers`
+  - 新增 `POST /api/ai/providers`
+  - 使用 `server/data/aiProviders.json` 持久化 Provider 配置
+  - API Key 不打印、返回时仅返回 `apiKeyMasked`
+- `server/src/__tests__/aiProviders-route.test.ts`
+  - 新增 Provider 保存 / 读取 / 错误处理测试
+
+### 测试结果
+- `npm run typecheck`：通过
+- 路由测试：6/6 通过（含 fetch-models 4 项 + persistence 2 项）
+
+### 后端验证
+- `POST /api/ai/providers` → 200，返回 `apiKeyMasked`
+- `GET /api/ai/providers` → 200，返回已保存 Provider 列表
+
+## 9. 结论
 
 - 后端模型获取 API 已补齐
 - 真实 API 可获取模型列表
 - UI 获取模型流程已真机验证成功
 - 错误展示不再出现 `无法获取模型列表：无法获取模型列表` 的重复文案
-- Provider 持久化需补充 `POST /api/ai/providers` 路由后另行验证
+- Provider 持久化 API 已补齐并通过后端验证
+- 真机 UI 重新进入后的持久化完整流程建议在下次 Beta 会话中复测

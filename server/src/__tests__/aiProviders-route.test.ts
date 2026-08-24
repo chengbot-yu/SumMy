@@ -1,6 +1,10 @@
 import request from 'supertest';
 import express from 'express';
+import fs from 'fs';
+import path from 'path';
 import aiProvidersRouter from '../routes/aiProviders';
+
+const dataFile = path.resolve(process.cwd(), 'server', 'data', 'aiProviders.json');
 
 function createApp() {
   const app = express();
@@ -17,8 +21,50 @@ function mockFetch(ok: boolean, status: number, body: unknown) {
   } as Response);
 }
 
+beforeEach(() => {
+  try {
+    fs.unlinkSync(dataFile);
+  } catch {
+    // ignore
+  }
+});
+
 afterEach(() => {
   jest.restoreAllMocks();
+  try {
+    fs.unlinkSync(dataFile);
+  } catch {
+    // ignore
+  }
+});
+
+describe('Provider persistence', () => {
+  it('POST saves provider and GET returns it with masked key', async () => {
+    const app = createApp();
+    const post = await request(app)
+      .post('/api/ai/providers')
+      .send({ name: 'Deepseek', baseUrl: 'https://api.deepseek.com', apiKey: 'sk-test-secret', models: ['deepseek-chat'] });
+
+    expect(post.status).toBe(200);
+    expect(post.body.success).toBe(true);
+    expect(post.body.data.name).toBe('Deepseek');
+    expect(post.body.data.apiKeyMasked).not.toContain('sk-test-secret');
+
+    const get = await request(app).get('/api/ai/providers');
+    expect(get.body.success).toBe(true);
+    expect(get.body.data).toHaveLength(1);
+    expect(get.body.data[0].name).toBe('Deepseek');
+    expect(get.body.data[0].models).toEqual(['deepseek-chat']);
+  });
+
+  it('rejects missing fields', async () => {
+    const res = await request(createApp())
+      .post('/api/ai/providers')
+      .send({ baseUrl: 'https://api.deepseek.com' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
 });
 
 describe('POST /api/ai/providers/fetch-models', () => {

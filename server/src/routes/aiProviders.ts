@@ -7,12 +7,56 @@
  */
 
 import { Router } from 'express';
+import fs from 'fs';
+import path from 'path';
 
 const router = Router();
+
+interface StoredProvider {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  models: string[];
+}
 
 interface UpstreamModel {
   id?: string;
   name?: string;
+}
+
+const dataFile = path.resolve(process.cwd(), 'server', 'data', 'aiProviders.json');
+
+function readProviders(): StoredProvider[] {
+  try {
+    if (!fs.existsSync(dataFile)) return [];
+    const raw = fs.readFileSync(dataFile, 'utf8');
+    const parsed = JSON.parse(raw) as { providers?: StoredProvider[] };
+    return Array.isArray(parsed.providers) ? parsed.providers : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeProviders(providers: StoredProvider[]): void {
+  fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+  fs.writeFileSync(dataFile, JSON.stringify({ providers }, null, 2), 'utf8');
+}
+
+function maskKey(key: string): string {
+  if (key.length <= 4) return '****';
+  return `${key.slice(0, 4)}****${key.slice(-4)}`;
+}
+
+function toSafeProvider(p: StoredProvider) {
+  return {
+    id: p.id,
+    name: p.name,
+    baseUrl: p.baseUrl,
+    models: p.models,
+    enabled: true,
+    apiKeyMasked: maskKey(p.apiKey),
+  };
 }
 
 function toModelList(payload: unknown): UpstreamModel[] {
@@ -32,6 +76,46 @@ function toModelList(payload: unknown): UpstreamModel[] {
     })
     .filter((item): item is UpstreamModel => item !== null);
 }
+
+router.get('/providers', (_req, res) => {
+  const providers = readProviders().map(toSafeProvider);
+  res.json({ success: true, data: providers });
+});
+
+router.post('/providers', (req, res) => {
+  const { name, baseUrl, apiKey, models } = (req.body ?? {}) as {
+    name?: unknown;
+    baseUrl?: unknown;
+    apiKey?: unknown;
+    models?: unknown;
+  };
+
+  if (typeof name !== 'string' || name.trim() === '' || typeof baseUrl !== 'string' || baseUrl.trim() === '' || typeof apiKey !== 'string' || apiKey.trim() === '') {
+    res.status(400).json({ success: false, error: { message: '请提供 name、baseUrl 和 apiKey' } });
+    return;
+  }
+
+  const modelList = Array.isArray(models)
+    ? models.filter((m): m is string => typeof m === 'string' && m.trim().length > 0).map((m) => m.trim())
+    : [];
+
+  const provider: StoredProvider = {
+    id: `provider_${Date.now()}`,
+    name: name.trim(),
+    baseUrl: baseUrl.trim(),
+    apiKey: apiKey,
+    models: modelList,
+  };
+
+  try {
+    const providers = readProviders();
+    providers.push(provider);
+    writeProviders(providers);
+    res.json({ success: true, data: toSafeProvider(provider) });
+  } catch {
+    res.status(500).json({ success: false, error: { message: '保存 Provider 配置失败' } });
+  }
+});
 
 router.post('/providers/fetch-models', async (req, res) => {
   const { baseUrl, apiKey } = (req.body ?? {}) as { baseUrl?: unknown; apiKey?: unknown };
