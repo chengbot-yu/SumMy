@@ -9,6 +9,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import aiRoutes from './routes/ai';
+import aiProvidersRoutes from './routes/aiProviders';
 import analyzeRoutes from './routes/analyze';
 import questionRoutes from './routes/question';
 import reviewRoutes from './routes/review';
@@ -45,6 +46,7 @@ app.get('/health', (_req, res) => {
 
 // AI 路由
 app.use('/api', aiRoutes);
+app.use('/api/ai', aiProvidersRoutes);
 app.use('/api', analyzeRoutes);
 app.use('/api', questionRoutes);
 app.use('/api', reviewRoutes);
