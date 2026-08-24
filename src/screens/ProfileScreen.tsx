@@ -154,7 +154,6 @@ export default function ProfileScreen() {
             )}
           </View>
           <Text style={[styles.userName, typography.headingMedium]}>{profile.nickname}</Text>
-          <Text style={[styles.userDesc, typography.caption]}>本地优先 · 安静整理错题</Text>
         </View>
 
         {/* 核心信息区域 */}
