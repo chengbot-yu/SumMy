@@ -30,6 +30,8 @@ const configB: ProviderConfig = {
   models: ['vision-b'],
 };
 
+const EXAM_TEMPLATE = `题目:\n求数列a_n通项\n题型:\ncalculation\n选项:\nA. 1\n答案:\nA\n解析:\nx`;
+
 describe('Local AI Provider Client', () => {
   it('fetches models from provider baseUrl', async () => {
     global.fetch = mockFetch(true, 200, { data: [{ id: 'm1' }, { id: 'm2' }] }) as unknown as typeof fetch;
@@ -69,7 +71,7 @@ describe('Local AI Provider Client', () => {
   });
 
   it('generate question uses local provider', async () => {
-    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '{"subjectId":"math"}' } }] }) as unknown as typeof fetch;
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: EXAM_TEMPLATE } }] }) as unknown as typeof fetch;
     const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
     expect(result.success).toBe(true);
     const url = (global.fetch as jest.Mock).mock.calls[0][0] as string;
@@ -98,26 +100,26 @@ describe('Local AI Provider Client', () => {
   });
 
   it('generate question falls back to reasoning_content', async () => {
-    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '', reasoning_content: '{"subjectId":"math"}' } }] }) as unknown as typeof fetch;
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '', reasoning_content: EXAM_TEMPLATE } }] }) as unknown as typeof fetch;
     const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
     expect(result.success).toBe(true);
-    expect(result.content).toContain('subjectId');
+    expect(result.content).toContain('题目:');
   });
 
-  it('generate question sends system JSON constraint and response_format', async () => {
-    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: '{"subjectId":"math"}' } }] }) as unknown as typeof fetch;
+  it('generate question sends system text template constraint and no response_format', async () => {
+    global.fetch = mockFetch(true, 200, { choices: [{ message: { content: EXAM_TEMPLATE } }] }) as unknown as typeof fetch;
     await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
     const call = (global.fetch as jest.Mock).mock.calls[0];
     const body = JSON.parse(call[1].body as string);
     expect(body.messages[0].role).toBe('system');
-    expect(body.messages[0].content).toContain('只输出一个 JSON');
-    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect(body.messages[0].content).toContain('固定文本模板');
+    expect(body.response_format).toBeUndefined();
   });
 
-  it('generate question retries once when first response is not JSON', async () => {
+  it('generate question retries once when first response is not template', async () => {
     global.fetch = jest.fn()
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '解释文字' } }] }) } as Response)
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"subjectId":"math"}' } }] }) } as Response) as unknown as typeof fetch;
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: EXAM_TEMPLATE } }] }) } as Response) as unknown as typeof fetch;
     const result = await generateQuestionWithProvider(configB, { subjectId: 'math', knowledgePoint: 'x' });
     expect(result.success).toBe(true);
     expect(global.fetch).toHaveBeenCalledTimes(2);

@@ -30,7 +30,7 @@ import { getDatabase } from '../../database/db';
 import { SettingsRepository } from '../../database/repositories/SettingsRepository';
 import { getLocalProviderById } from '../../ai/providerStorage';
 import { generateQuestionWithProvider } from '../../ai/localAiClient';
-import { parseProviderJson } from '../../ai/parseJson';
+import { parseExamText } from '../../ai/examTextParser';
 import { MistakeSelectionRepository, extractQuestionMaterial, type QuestionMaterial } from '../../database/repositories/MistakeSelectionRepository';
 import { PaperRepository, type PaperRecord } from '../../database/repositories/PaperRepository';
 import { PaperQuestionRepository, type PaperQuestionRecord, type PaperQuestionSnapshot } from '../../database/repositories/PaperQuestionRepository';
@@ -253,73 +253,26 @@ export async function generatePaper(
         contentLength: typeof gen.content === 'string' ? gen.content.length : undefined,
       }));
 
-      let raw: unknown;
+      let generated: ReturnType<typeof parseExamText>;
       try {
-        raw = parseProviderJson(gen.content);
+        generated = parseExamText(gen.content);
       } catch (err) {
         console.log('[ExamAI] parse error', err instanceof Error ? err.message : String(err));
-        throw new PaperGenerationError('AI返回格式无法解析，请检查模型输出格式');
+        throw new PaperGenerationError('AI生成格式异常，请重新生成');
       }
 
-      // 开发诊断：只记录结构，不记录内容
-      if (raw && typeof raw === 'object') {
-        const obj = raw as Record<string, unknown>;
-        console.log(
-          '[ExamAI] output structure',
-          JSON.stringify({
-            type: Array.isArray(raw) ? 'array' : 'object',
-            topKeys: Object.keys(obj),
-            questionsLength: Array.isArray(obj.questions) ? (obj.questions as unknown[]).length : undefined,
-            hasData: !!obj.data,
-          }),
-        );
-      }
-
-      let normalized = raw as Record<string, unknown>;
-      if (Array.isArray(normalized)) {
-        normalized = (normalized[0] ?? {}) as Record<string, unknown>;
-      }
-      if (normalized.data && typeof normalized.data === 'object' && !Array.isArray(normalized.data)) {
-        normalized = normalized.data as Record<string, unknown>;
-      }
-      if (!normalized.questionText && Array.isArray(normalized.questions) && (normalized.questions as unknown[]).length > 0) {
-        normalized = (normalized.questions as Record<string, unknown>[])[0] ?? {};
-      }
-
-      // 字段映射：question/title → questionText；correctAnswer/solution → answer；choices → options
-      const mapped: Record<string, unknown> = { ...normalized };
-      if (!mapped.questionText && typeof mapped.question === 'string') mapped.questionText = mapped.question;
-      if (!mapped.questionText && typeof mapped.title === 'string') mapped.questionText = mapped.title;
-      if (!mapped.answer && typeof mapped.correctAnswer === 'string') mapped.answer = mapped.correctAnswer;
-      if (!mapped.answer && typeof mapped.solution === 'string') mapped.answer = mapped.solution;
-      if (!mapped.options && Array.isArray(mapped.choices)) mapped.options = mapped.choices;
-
-      const generated = mapped as {
-        subjectId?: string;
-        questionText?: string;
-        options?: Array<{ label?: string; text?: string }>;
-        answer?: string;
-        difficulty?: number;
-        questionType?: string;
-      };
-      const missing: string[] = [];
-      if (!generated.questionText) missing.push('questionText');
-      if (!generated.answer) missing.push('answer');
-      if (missing.length > 0) {
-        throw new PaperGenerationError(`AI返回成功，但题目字段缺失: ${missing.join('、')}`);
-      }
-      if (generated.subjectId && generated.subjectId !== row.subject_id) {
-        throw new PaperGenerationError('AI 生成题目科目与原错题不一致，已取消保存');
+      if (material.questionType && generated.questionType && generated.questionType !== material.questionType) {
+        throw new PaperGenerationError('AI 生成题目题型与原错题不一致，已取消保存');
       }
       items.push({
         wrongQuestionId: row.id,
         snapshot: {
-          questionText: generated.questionText!,
-          options: (generated.options ?? []).filter((o): o is { label: string; text: string } => typeof o.label === 'string' && typeof o.text === 'string'),
+          questionText: generated.questionText,
+          options: generated.options,
           image: null,
-          answer: generated.answer!,
+          answer: generated.answer,
           knowledgePoints: material.knowledgePoints,
-          difficulty: typeof generated.difficulty === 'number' ? generated.difficulty : material.difficulty,
+          difficulty: material.difficulty,
         },
       });
     }
