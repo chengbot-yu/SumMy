@@ -660,13 +660,15 @@ export default function AIProviderManager() {
           </Animated.View>
         ) : null}
 
-        <AnimatedPressable style={styles.saveBtn} onPress={handleDiagnose} disabled={diagnosing}>
-          <Text style={styles.saveText}>{diagnosing ? '诊断中...' : '测试连接'}</Text>
-        </AnimatedPressable>
+        <View style={styles.actionGroup}>
+          <AnimatedPressable style={styles.saveBtn} onPress={handleDiagnose} disabled={diagnosing}>
+            <Text style={styles.saveText}>{diagnosing ? '诊断中...' : '测试连接'}</Text>
+          </AnimatedPressable>
 
-        <AnimatedPressable style={styles.saveBtn} onPress={handleSaveSelection}>
-          <Text style={styles.saveText}>SAVE ROUTING CONFIG</Text>
-        </AnimatedPressable>
+          <AnimatedPressable style={styles.saveBtn} onPress={handleSaveSelection}>
+            <Text style={styles.saveText}>SAVE ROUTING CONFIG</Text>
+          </AnimatedPressable>
+        </View>
       </ScrollView>
       <GlassToast visible={toast.length > 0} message={toast} onHide={() => setToast('')} />
     </View>
@@ -677,7 +679,7 @@ const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
   safe: { flex: 1 },
   scroll: { flex: 1 },
-  content: { padding: 20, paddingBottom: 48, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  content: { padding: 20, paddingBottom: 72, maxWidth: 560, width: '100%', alignSelf: 'center' },
   background: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   orbit: { position: 'absolute', top: 30, right: -30, opacity: 0.18 },
   orbitText: { color: theme.text, fontSize: 18, fontVariant: ['tabular-nums'] },
@@ -780,6 +782,10 @@ const createStyles = (theme: ThemeColors) =>
     elevation: 4,
   },
   primaryBtnText: { color: theme.text, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
+  actionGroup: {
+    marginTop: 24,
+    gap: 16,
+  },
   saveBtn: {
     backgroundColor: theme.glass,
     borderWidth: 1,
