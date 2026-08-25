@@ -21,7 +21,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { typography } from '../../theme/glass';
 import { useTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/theme';
-import { fetchModelsFromProvider, diagnoseProviderConnection } from '../../ai/localAiClient';
+import { fetchModelsFromProvider, diagnoseProviderConnection, testVisionMinimalWithProvider } from '../../ai/localAiClient';
 import {
   deleteLocalProvider,
   getLocalProviderById,
@@ -85,6 +85,7 @@ export default function AIProviderManager() {
   const [showAdd, setShowAdd] = useState(false);
   const [toast, setToast] = useState('');
   const [diagnosing, setDiagnosing] = useState(false);
+  const [visionTesting, setVisionTesting] = useState(false);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -111,6 +112,31 @@ export default function AIProviderManager() {
       showToast('诊断失败，请检查网络');
     } finally {
       setDiagnosing(false);
+    }
+  };
+
+  const handleVisionMinimalTest = async () => {
+    const providerId = visionProviderId || selectedProviderId || providers[0]?.id;
+    if (!providerId) {
+      showToast('请先配置 Vision Provider');
+      return;
+    }
+    const provider = await getLocalProviderById(providerId);
+    const model = visionModel || selectedModel || provider?.models[0];
+    if (!provider || !model) {
+      showToast('Vision Provider 或模型不存在');
+      return;
+    }
+    setVisionTesting(true);
+    try {
+      const result = await testVisionMinimalWithProvider({ ...provider, models: [model] });
+      showToast(result.success
+        ? `Vision Minimal OK\nstatus=${result.status} duration=${result.durationMs}ms`
+        : `Vision Minimal Fail\n${result.error ?? `status=${result.status}`}`);
+    } catch {
+      showToast('Vision 最小请求异常');
+    } finally {
+      setVisionTesting(false);
     }
   };
 
@@ -663,6 +689,10 @@ export default function AIProviderManager() {
         <View style={styles.actionGroup}>
           <AnimatedPressable style={styles.saveBtn} onPress={handleDiagnose} disabled={diagnosing}>
             <Text style={styles.saveText}>{diagnosing ? '诊断中...' : '测试连接'}</Text>
+          </AnimatedPressable>
+
+          <AnimatedPressable style={styles.saveBtn} onPress={handleVisionMinimalTest} disabled={visionTesting}>
+            <Text style={styles.saveText}>{visionTesting ? 'Vision测试中...' : 'VISION MIN TEST'}</Text>
           </AnimatedPressable>
 
           <AnimatedPressable style={styles.saveBtn} onPress={handleSaveSelection}>

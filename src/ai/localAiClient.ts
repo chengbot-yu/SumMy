@@ -108,6 +108,48 @@ export async function analyzeReviewWithProvider(
   }
 }
 
+const TINY_JPEG_BASE64 =
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/2Q==';
+
+/** 临时 Vision 最小兼容性测试：不经过正式分析流程。 */
+export async function testVisionMinimalWithProvider(
+  config: ProviderConfig,
+  imageBase64: string = TINY_JPEG_BASE64,
+): Promise<{ success: boolean; status?: number; durationMs?: number; body?: string; error?: string }> {
+  const model = config.models[0];
+  const start = Date.now();
+  try {
+    const endpoint = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    console.log('[VisionMinimalTest] start', JSON.stringify({ model, endpoint, imageSizeBytes: imageBase64.length }));
+    const res = await fetchWithTimeout(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: '请描述这张图片' },
+              { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageBase64}` } },
+            ],
+          },
+        ],
+        max_tokens: 100,
+      }),
+    }, 60000);
+    const raw = await res.text();
+    const durationMs = Date.now() - start;
+    console.log('[VisionMinimalTest] result', JSON.stringify({ status: res.status, durationMs, body: raw.slice(0, 500) }));
+    return { success: res.ok, status: res.status, durationMs, body: raw.slice(0, 500) };
+  } catch (err) {
+    const durationMs = Date.now() - start;
+    const message = err instanceof Error && err.name === 'AbortError' ? 'AI模型响应超时，请稍后重试' : '无法连接AI服务，请检查网络或服务地址';
+    console.log('[VisionMinimalTest] result', JSON.stringify({ type: 'error', durationMs, message }));
+    return { success: false, durationMs, error: message };
+  }
+}
+
 export async function generateQuestionWithProvider(
   config: ProviderConfig,
   input: {
