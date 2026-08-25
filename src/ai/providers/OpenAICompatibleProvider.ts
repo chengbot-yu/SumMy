@@ -74,7 +74,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
     }
   }
 
-  async analyzeImage(imageBase64: string, mimeType: string, prompt: string): Promise<AnalyzeImageResult> {
+  async analyzeImage(imageBase64: string, _mimeType: string, prompt: string): Promise<AnalyzeImageResult> {
     const startTime = Date.now();
     const timeoutMs = 60000;
     try {
@@ -82,7 +82,11 @@ export class OpenAICompatibleProvider implements AIProviderClient {
       if (!model) {
         return { success: false, error: '当前 Provider 没有可用模型' };
       }
-      // OpenAI-compatible vision 使用 content 数组
+      // OpenAI-compatible vision 使用 content 数组；强制统一 JPEG MIME
+      if (!imageBase64) {
+        return { success: false, error: '图片 base64 内容为空，无法发送 Vision 请求' };
+      }
+      const imageDataUrl = `data:image/jpeg;base64,${imageBase64}`;
       const body = {
         model,
         messages: [
@@ -90,7 +94,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
             role: 'user',
             content: [
               { type: 'text', text: prompt },
-              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+              { type: 'image_url', image_url: { url: imageDataUrl } },
             ],
           },
         ],
