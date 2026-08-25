@@ -112,11 +112,22 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         body: JSON.stringify(body),
       }, timeoutMs);
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string }; finish_reason?: string }>;
         model?: string;
         error?: { message?: string };
+        usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
       };
       const durationMs = Date.now() - startTime;
+      const firstMessage = data.choices?.[0]?.message;
+      console.log('[VisionAI] response raw', JSON.stringify({
+        status: res.status,
+        choicesLength: data.choices?.length ?? 0,
+        messageKeys: firstMessage ? Object.keys(firstMessage) : [],
+        contentLength: firstMessage?.content?.length ?? 0,
+        reasoningContentLength: firstMessage?.reasoning_content?.length ?? 0,
+        finish_reason: data.choices?.[0]?.finish_reason,
+        usage: data.usage,
+      }));
       if (!res.ok) {
         const msg = data.error?.message ?? `HTTP ${res.status}`;
         console.log('[VisionAI] error', JSON.stringify({ type: 'http', status: res.status, durationMs, bodyPreview: JSON.stringify(data).slice(0, 300) }));
