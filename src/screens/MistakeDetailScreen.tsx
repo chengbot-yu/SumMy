@@ -283,6 +283,11 @@ export default function MistakeDetailScreen() {
       const compressedUri = await compressImageForAI(firstImageUri);
       const imageFile = new File(compressedUri);
       const imageBase64 = imageFile.base64Sync();
+      Image.getSize(
+        compressedUri,
+        (width, height) => console.log('[VisionImageDebug]', JSON.stringify({ width, height, byteLength: imageBase64.length })),
+        () => console.log('[VisionImageDebug]', JSON.stringify({ width: null, height: null, byteLength: imageBase64.length })),
+      );
 
       const db = await getDatabase();
       const settingsRepo = new SettingsRepository(db);
@@ -315,6 +320,13 @@ export default function MistakeDetailScreen() {
         setAnalyzing(false);
         return;
       }
+      console.log('[VisionSubjectDebug]', JSON.stringify({
+        questionTextLength: typeof parsedVision.questionText === 'string' ? parsedVision.questionText.length : 0,
+        optionsCount: Array.isArray(parsedVision.options) ? parsedVision.options.length : 0,
+        hasAnswer: parsedVision.correctAnswer != null || parsedVision.answer != null,
+        confidence: typeof parsedVision.confidence === 'number' ? parsedVision.confidence : null,
+        questionType: typeof parsedVision.questionType === 'string' ? parsedVision.questionType : null,
+      }));
       console.log('[VisionAI] normalized', JSON.stringify({
         questionTextLength: typeof parsedVision.questionText === 'string' ? parsedVision.questionText.length : 0,
         optionsCount: Array.isArray(parsedVision.options) ? parsedVision.options.length : 0,
@@ -323,7 +335,13 @@ export default function MistakeDetailScreen() {
         confidence: typeof parsedVision.confidence === 'number' ? parsedVision.confidence : null,
       }));
       if (typeof parsedVision.questionText !== 'string' || parsedVision.questionText.trim().length === 0) {
-        Alert.alert('分析失败', '图片识别失败，请重新拍摄或上传清晰图片');
+        Alert.alert('分析失败', '题目识别不完整，请重新拍摄清晰图片');
+        setAnalyzing(false);
+        return;
+      }
+      const visionConfidence = typeof parsedVision.confidence === 'number' ? parsedVision.confidence : 0;
+      if (visionConfidence > 0 && visionConfidence < 0.3) {
+        Alert.alert('分析失败', '题目识别不完整，请重新拍摄清晰图片');
         setAnalyzing(false);
         return;
       }
