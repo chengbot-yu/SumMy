@@ -235,6 +235,17 @@ export default function MistakeDetailScreen() {
     async (visionResult: Record<string, unknown> | undefined, analysisResult: Record<string, unknown> | undefined, model: string | undefined) => {
       const db = await getDatabase();
       const wqRepo = new WrongQuestionRepository(db);
+      const difficultyRaw = (analysisResult as Record<string, unknown> | undefined)?.difficulty
+        ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyScore
+        ?? (analysisResult as Record<string, unknown> | undefined)?.difficulty_level
+        ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyLabel;
+      const difficultyNum = typeof difficultyRaw === 'number' ? difficultyRaw : typeof difficultyRaw === 'string' ? Number(difficultyRaw) : Number.NaN;
+      const difficulty = Number.isFinite(difficultyNum) ? Math.min(1, Math.max(0, difficultyNum)) : 0;
+      console.log('[DifficultyDebug]', JSON.stringify({
+        hasDifficulty: difficultyRaw !== undefined && difficultyRaw !== null,
+        difficultyValue: difficultyRaw ?? null,
+        availableKeys: analysisResult ? Object.keys(analysisResult) : [],
+      }));
       await wqRepo.updateAnalysis(questionId, {
         status: 'completed',
         // Vision 字段
@@ -251,14 +262,7 @@ export default function MistakeDetailScreen() {
         analysis_result: JSON.stringify(analysisResult ?? {}),
         knowledge_points: JSON.stringify((analysisResult as { knowledgePoints?: string[] } | undefined)?.knowledgePoints ?? []),
         error_reason: (analysisResult as { errorReason?: string } | undefined)?.errorReason ?? '',
-        difficulty: (() => {
-          const raw = (analysisResult as Record<string, unknown> | undefined)?.difficulty
-            ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyScore
-            ?? (analysisResult as Record<string, unknown> | undefined)?.difficulty_level
-            ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyLabel;
-          const num = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
-          return Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0;
-        })(),
+        difficulty,
       });
     },
     [questionId],
