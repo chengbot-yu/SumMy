@@ -6,8 +6,9 @@
 
 export const VISION_SUBJECTS = ['数学', '日语', '英语', '语文', '政治', '历史', '地理', '未知'] as const;
 
-export const VISION_BENCHMARK_SUBJECTS = ['chinese', 'math', 'english', 'japanese', 'politics', 'history', 'geography'] as const;
+export const VISION_BENCHMARK_SUBJECTS = ['chinese', 'math', 'foreign_language', 'politics', 'history', 'geography'] as const;
 export const VISION_BENCHMARK_TYPES = ['choice', 'fill_blank', 'reading', 'proof', 'calculation', 'mixed'] as const;
+export const VISION_BENCHMARK_IMAGE_TYPES = ['normal', 'chart', 'map', 'contour_map', 'weather_chart', 'diagram', 'formula', 'table'] as const;
 
 export interface VisionRecognitionOutput {
   questionText?: unknown;
@@ -120,6 +121,19 @@ export function validateGoldenCase(input: unknown): GoldenCaseValidationResult {
     const exp = c.expected as Record<string, unknown>;
     if (typeof exp.questionText !== 'string' || exp.questionText.trim() === '') {
       errors.push('expected.questionText 缺失');
+    }
+  }
+
+  if (c.metadata !== undefined && c.metadata !== null) {
+    if (typeof c.metadata !== 'object' || Array.isArray(c.metadata)) {
+      errors.push('metadata 必须是对象');
+    } else {
+      const meta = c.metadata as Record<string, unknown>;
+      if (meta.imageType !== undefined && meta.imageType !== null) {
+        if (typeof meta.imageType !== 'string' || !(VISION_BENCHMARK_IMAGE_TYPES as readonly string[]).includes(meta.imageType)) {
+          errors.push('metadata.imageType 非法');
+        }
+      }
     }
   }
 

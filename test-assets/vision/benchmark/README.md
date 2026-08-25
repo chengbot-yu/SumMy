@@ -8,26 +8,34 @@
 - `vision-case-template.json`：新增 case 模板
 - `images/`：真实脱敏图片目录
 
-## 图片目录结构
+## 图片目录结构（六大学科）
 
 ```
 images/
- ├── japanese/
+ ├── chinese/
  ├── math/
- ├── english/
- └── ...
+ ├── foreign_language/
+ ├── politics/
+ ├── history/
+ └── geography/
 ```
 
 ## 命名规范
 
 ```
-subject_id.jpg
+subject_number.jpg
 ```
 
 示例：
-- `japanese_001.jpg`
-- `math_002.jpg`
-- `english_003.jpg`
+- `math_001.jpg`
+- `history_001.jpg`
+- `geography_001.jpg`
+
+支持格式：
+- `jpg`
+- `jpeg`
+- `png`
+- `webp`
 
 ## 标注关联
 - 每张图片必须在 `dataset.json` 中有一条 case

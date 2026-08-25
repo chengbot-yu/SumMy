@@ -8,7 +8,7 @@
       "id": { "type": "string" },
       "subject": {
         "type": "string",
-        "enum": ["chinese", "math", "english", "japanese", "politics", "history", "geography"]
+        "enum": ["chinese", "math", "foreign_language", "politics", "history", "geography"]
       },
       "type": {
         "type": "string",
@@ -26,7 +26,16 @@
           "knowledgePoint": { "type": "string" }
         }
       },
-      "metadata": { "type": "object" }
+      "metadata": {
+        "type": "object",
+        "properties": {
+          "hasImage": { "type": "boolean" },
+          "imageType": {
+            "type": "string",
+            "enum": ["normal", "chart", "map", "contour_map", "weather_chart", "diagram", "formula", "table"]
+          }
+        }
+      }
     }
   }
 }

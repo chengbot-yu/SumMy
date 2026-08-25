@@ -11,9 +11,10 @@ const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
 export interface GoldenDatasetIntakeReport {
   totalImages: number;
+  bySubject: Record<string, number>;
   labeled: number;
   pending: number;
-  missing: string[];
+  missingCases: string[];
 }
 
 export async function runGoldenDatasetIntake(benchmarkDir: string): Promise<GoldenDatasetIntakeReport> {
@@ -56,14 +57,20 @@ export async function runGoldenDatasetIntake(benchmarkDir: string): Promise<Gold
   const labeled = imagePaths.filter((p) => caseImageSet.has(p)).length;
   const pending = imagePaths.length - labeled;
 
-  const missing: string[] = [];
+  const bySubject: Record<string, number> = {};
+  for (const p of imagePaths) {
+    const subject = p.split('/')[1] ?? 'unknown';
+    bySubject[subject] = (bySubject[subject] ?? 0) + 1;
+  }
+
+  const missingCases: string[] = [];
   for (const image of caseImageSet) {
     try {
       await access(join(benchmarkDir, image));
     } catch {
-      missing.push(image);
+      missingCases.push(image);
     }
   }
 
-  return { totalImages: imagePaths.length, labeled, pending, missing };
+  return { totalImages: imagePaths.length, bySubject, labeled, pending, missingCases };
 }

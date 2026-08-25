@@ -37,14 +37,20 @@ describe('golden benchmark framework', () => {
     expect(result.errors).toContain('expected 缺失');
   });
 
+  it('validateGoldenCase rejects invalid metadata.imageType', () => {
+    const result = validateGoldenCase({ ...validCase, metadata: { imageType: 'satellite_raw' } });
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('metadata.imageType 非法');
+  });
+
   it('benchmark output format reports pass/fail', async () => {
     const report = await runGoldenBenchmark([
       validCase,
-      { ...validCase, id: 'c2', subject: 'english' },
+      { ...validCase, id: 'c2', subject: 'foreign_language' },
     ], {
       vision: async (image, c) => {
         if (c.id === 'c1') return { questionText: '已知函数求最小值', subject: 'math', confidence: 0.9 };
-        return { questionText: 'Reading text', subject: 'english', confidence: 0.8 };
+        return { questionText: 'Reading text', subject: 'foreign_language', confidence: 0.8 };
       },
     });
     expect(report.totalCases).toBe(2);
@@ -54,10 +60,10 @@ describe('golden benchmark framework', () => {
   });
 
   it('coverage summary counts subjects', () => {
-    const summary = getCoverageSummary([validCase, { ...validCase, id: 'c2', subject: 'japanese' }]);
+    const summary = getCoverageSummary([validCase, { ...validCase, id: 'c2', subject: 'foreign_language' }]);
     expect(summary.totalCases).toBe(2);
     expect(summary.bySubject.math).toBe(1);
-    expect(summary.bySubject.japanese).toBe(1);
+    expect(summary.bySubject.foreign_language).toBe(1);
     expect(summary.coveredSubjects).toBe(2);
   });
 });
