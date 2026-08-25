@@ -119,7 +119,27 @@ export async function analyzeReviewWithProvider(
 }
 
 const TINY_JPEG_BASE64 =
-  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/2Q==';
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCABkAGQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==';
+
+function base64ByteLength(b64: string): number {
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - padding;
+}
+
+function base64Magic(b64: string): string {
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const c = (ch: string) => alphabet.indexOf(ch);
+  const i0 = c(clean[0]);
+  const i1 = c(clean[1]);
+  const i2 = clean[2] ? c(clean[2]) : 0;
+  const i3 = clean[3] ? c(clean[3]) : 0;
+  if (i0 < 0 || i1 < 0) return '';
+  const b0 = (i0 << 2) | (i1 >> 4);
+  const b1 = ((i1 & 15) << 4) | (i2 >> 2);
+  const b2 = ((i2 & 3) << 6) | i3;
+  return [b0, b1, b2].map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join('');
+}
 
 /** 临时 Vision 最小兼容性测试：不经过正式分析流程。 */
 export async function testVisionMinimalWithProvider(
@@ -130,6 +150,7 @@ export async function testVisionMinimalWithProvider(
   const start = Date.now();
   try {
     const endpoint = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    console.log('[VisionImageDebug]', JSON.stringify({ mime: 'image/jpeg', base64Length: imageBase64.length, byteLength: base64ByteLength(imageBase64), magic: base64Magic(imageBase64) }));
     console.log('[VisionMinimalTest] start', JSON.stringify({ model, endpoint, imageSizeBytes: imageBase64.length }));
     const res = await fetchWithTimeout(endpoint, {
       method: 'POST',

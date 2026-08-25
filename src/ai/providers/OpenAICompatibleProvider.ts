@@ -15,6 +15,26 @@ function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '');
 }
 
+function base64ByteLength(b64: string): number {
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - padding;
+}
+
+function base64Magic(b64: string): string {
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const c = (ch: string) => alphabet.indexOf(ch);
+  const i0 = c(clean[0]);
+  const i1 = c(clean[1]);
+  const i2 = clean[2] ? c(clean[2]) : 0;
+  const i3 = clean[3] ? c(clean[3]) : 0;
+  if (i0 < 0 || i1 < 0) return '';
+  const b0 = (i0 << 2) | (i1 >> 4);
+  const b1 = ((i1 & 15) << 4) | (i2 >> 2);
+  const b2 = ((i2 & 3) << 6) | i3;
+  return [b0, b1, b2].map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join('');
+}
+
 function authHeaders(apiKey: string): Record<string, string> {
   return {
     'Content-Type': 'application/json',
@@ -87,6 +107,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         return { success: false, error: '图片 base64 内容为空，无法发送 Vision 请求' };
       }
       const imageDataUrl = `data:image/jpeg;base64,${imageBase64}`;
+      console.log('[VisionImageDebug]', JSON.stringify({ mime: 'image/jpeg', base64Length: imageBase64.length, byteLength: base64ByteLength(imageBase64), magic: base64Magic(imageBase64) }));
       const body = {
         model,
         messages: [
