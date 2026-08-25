@@ -30,20 +30,10 @@ import { getLocalProviderById } from '../ai/providerStorage';
 import { testProviderConnection } from '../ai/localAiClient';
 import { getDatabase } from '../database/db';
 import { SettingsRepository } from '../database/repositories/SettingsRepository';
-import {
-  createEmptyModelConfig,
-  loadImageModelConfig,
-  loadTextModelConfig,
-  type AIModelConfig,
-} from '../features/aiConfig/modelConfig';
 import AIProviderManager from '../features/aiConfig/AIProviderManager';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-function isConfigEnabled(config: AIModelConfig): boolean {
-  return !!config.enabled && !!config.baseUrl.trim() && !!config.apiKey.trim() && !!config.model.trim();
 }
 
 export default function ProfileScreen() {
@@ -55,21 +45,32 @@ export default function ProfileScreen() {
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [draftNickname, setDraftNickname] = useState(profile.nickname);
   const [draftAvatarUri, setDraftAvatarUri] = useState<string | undefined>(profile.avatarUri);
-  const [textConfig, setTextConfig] = useState<AIModelConfig>(createEmptyModelConfig());
-  const [imageConfig, setImageConfig] = useState<AIModelConfig>(createEmptyModelConfig());
+  const [textAiEnabled, setTextAiEnabled] = useState(false);
+  const [imageAiEnabled, setImageAiEnabled] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
         const db = await getDatabase();
-        const [savedText, savedImage] = await Promise.all([
-          loadTextModelConfig(db),
-          loadImageModelConfig(db),
+        const repo = new SettingsRepository(db);
+        const [selectedPid, selectedModel, analysisPid, analysisModel, visionPid, visionModel] = await Promise.all([
+          repo.get('ai_selected_provider_id'),
+          repo.get('ai_selected_model'),
+          repo.get('ai_analysis_provider_id'),
+          repo.get('ai_analysis_model'),
+          repo.get('ai_vision_provider_id'),
+          repo.get('ai_vision_model'),
         ]);
-        if (savedText) setTextConfig(savedText);
-        if (savedImage) setImageConfig(savedImage);
+
+        const textProviderId = analysisPid || selectedPid;
+        const textModel = analysisModel || selectedModel;
+        const textProvider = textProviderId ? await getLocalProviderById(textProviderId) : null;
+        setTextAiEnabled(!!(textProvider && textProvider.apiKey.trim() && textModel));
+
+        const visionProvider = visionPid ? await getLocalProviderById(visionPid) : null;
+        setImageAiEnabled(!!(visionProvider && visionProvider.apiKey.trim() && visionModel));
       } catch {
-        // 数据库不可用时保持默认空配置
+        // 数据库不可用时保持未启用
       }
     })();
   }, []);
@@ -171,14 +172,14 @@ export default function ProfileScreen() {
         <View style={styles.coreGlass}>
           <View style={styles.coreItem}>
             <Text style={[styles.coreValue, typography.title]}>
-              {isConfigEnabled(textConfig) ? '已启用' : '未启用'}
+              {textAiEnabled ? '已启用' : '未启用'}
             </Text>
             <Text style={[styles.coreLabel, typography.caption]}>文字 AI</Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.coreItem}>
             <Text style={[styles.coreValue, typography.title]}>
-              {isConfigEnabled(imageConfig) ? '已启用' : '未启用'}
+              {imageAiEnabled ? '已启用' : '未启用'}
             </Text>
             <Text style={[styles.coreLabel, typography.caption]}>图像 AI</Text>
           </View>
