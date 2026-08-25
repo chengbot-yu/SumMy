@@ -150,8 +150,23 @@ export async function testVisionMinimalWithProvider(
     }, 60000);
     const raw = await res.text();
     const durationMs = Date.now() - start;
-    console.log('[VisionMinimalTest] result', JSON.stringify({ status: res.status, durationMs, body: raw.slice(0, 500) }));
-    return { success: res.ok, status: res.status, durationMs, body: raw.slice(0, 500) };
+    if (!res.ok) {
+      console.log('[VisionMinimalTest] error', JSON.stringify({ status: res.status, bodyPreview: raw.slice(0, 300), model, endpoint }));
+      return { success: false, status: res.status, durationMs, body: raw.slice(0, 500), error: `HTTP ${res.status}` };
+    }
+    let contentLength = 0;
+    let finishReason: string | undefined;
+    try {
+      const parsed = JSON.parse(raw) as {
+        choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
+      };
+      contentLength = parsed.choices?.[0]?.message?.content?.length ?? 0;
+      finishReason = parsed.choices?.[0]?.finish_reason;
+    } catch {
+      // 非 JSON 响应不阻断日志
+    }
+    console.log('[VisionMinimalTest] result', JSON.stringify({ status: res.status, durationMs, contentLength, finishReason, body: raw.slice(0, 500) }));
+    return { success: true, status: res.status, durationMs, body: raw.slice(0, 500) };
   } catch (err) {
     const durationMs = Date.now() - start;
     const message = err instanceof Error && err.name === 'AbortError' ? 'AI模型响应超时，请稍后重试' : '无法连接AI服务，请检查网络或服务地址';
