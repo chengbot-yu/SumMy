@@ -23,6 +23,7 @@ import { analyzeReview } from '../api/ai';
 import { getLocalProviderById } from '../ai/providerStorage';
 import { analyzeImageWithProvider } from '../ai/localAiClient';
 import { parseProviderJson } from '../ai/parseJson';
+import { compressImageForAI } from '../features/upload/imagePreprocess';
 
 import type { MistakeStackParamList } from '../navigation/MistakeStack';
 import { VisionReviewScreen, type VisionReviewPayload } from '../features/vision/ui/VisionReviewScreen';
@@ -270,9 +271,10 @@ export default function MistakeDetailScreen() {
 
     setAnalyzing(true);
     try {
-      // 读取第一张图片 → base64
+      // 读取第一张图片 → 压缩副本 → base64（只优化发送给 AI 的副本）
       const firstImageUri = data.imageUris[0];
-      const imageFile = new File(firstImageUri);
+      const compressedUri = await compressImageForAI(firstImageUri);
+      const imageFile = new File(compressedUri);
       const imageBase64 = imageFile.base64Sync();
 
       const db = await getDatabase();

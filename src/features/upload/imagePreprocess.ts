@@ -46,6 +46,36 @@ export const PREPROCESS_CONFIG = {
   format: SaveFormat.JPEG,
 } as const;
 
+/** AI 发送副本专用压缩配置：不改变本地保存图。 */
+export const AI_VISION_COMPRESS_CONFIG = {
+  maxWidth: 1024,
+  quality: 0.8,
+  format: SaveFormat.JPEG,
+} as const;
+
+/**
+ * 仅用于发送给 Vision AI 的压缩副本。
+ * 不修改本地保存的图片。
+ */
+export async function compressImageForAI(sourceUri: string): Promise<string> {
+  const original = await manipulateAsync(sourceUri, [], {
+    format: SaveFormat.JPEG,
+    compress: 1,
+  });
+  const targetWidth = original.width > AI_VISION_COMPRESS_CONFIG.maxWidth
+    ? AI_VISION_COMPRESS_CONFIG.maxWidth
+    : original.width;
+  const result = await manipulateAsync(
+    sourceUri,
+    [{ resize: { width: targetWidth } }],
+    {
+      format: AI_VISION_COMPRESS_CONFIG.format,
+      compress: AI_VISION_COMPRESS_CONFIG.quality,
+    },
+  );
+  return result.uri;
+}
+
 /**
  * 对图片进行预处理（resize + 压缩），返回处理后的 URI。
  * 不修改原始文件，生成新文件到临时目录。

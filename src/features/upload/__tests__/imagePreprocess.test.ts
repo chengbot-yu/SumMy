@@ -7,7 +7,7 @@
  *   - PREPROCESS_CONFIG 常量正确
  */
 
-import { preprocessImage, PREPROCESS_CONFIG } from '../imagePreprocess';
+import { preprocessImage, PREPROCESS_CONFIG, compressImageForAI, AI_VISION_COMPRESS_CONFIG } from '../imagePreprocess';
 import { manipulateAsync } from 'expo-image-manipulator';
 
 jest.mock('expo-image-manipulator', () => ({
@@ -59,5 +59,23 @@ describe('preprocessImage —— 图片预处理', () => {
     expect(PREPROCESS_CONFIG.maxWidth).toBe(1280);
     expect(PREPROCESS_CONFIG.quality).toBe(0.85);
     expect(PREPROCESS_CONFIG.format).toBe('jpeg');
+  });
+
+  test('compressImageForAI → 1024px 宽度，JPEG 0.8 压缩', async () => {
+    mockManipulate
+      .mockResolvedValueOnce({ uri: 'file:///tmp/orig.jpg', width: 2000, height: 1500 })
+      .mockResolvedValueOnce({ uri: 'file:///tmp/ai-copy.jpg', width: 1024, height: 768 });
+
+    const uri = await compressImageForAI('file:///camera/photo.jpg');
+
+    expect(uri).toBe('file:///tmp/ai-copy.jpg');
+    expect(mockManipulate.mock.calls[1][1]).toEqual([{ resize: { width: 1024 } }]);
+    expect(mockManipulate.mock.calls[1][2]).toEqual({ format: 'jpeg', compress: 0.8 });
+  });
+
+  test('AI_VISION_COMPRESS_CONFIG 常量正确', () => {
+    expect(AI_VISION_COMPRESS_CONFIG.maxWidth).toBe(1024);
+    expect(AI_VISION_COMPRESS_CONFIG.quality).toBe(0.8);
+    expect(AI_VISION_COMPRESS_CONFIG.format).toBe('jpeg');
   });
 });
