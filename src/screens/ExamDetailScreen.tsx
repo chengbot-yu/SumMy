@@ -16,6 +16,7 @@ import { PaperQuestionRepository, type PaperQuestionRecord } from '../database/r
 import { generatePaperPdf } from '../features/paper/pdf/paperPdfGenerator';
 import { subjectDisplayName } from '../core/subjectNames';
 import { GlassBackdrop } from '../components/GlassBackdrop';
+import { MathTextRenderer } from '../components/MathTextRenderer';
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/theme';
 import { SPACING } from '../theme/colors';
@@ -126,9 +127,23 @@ export default function ExamDetailScreen({ route }: Props) {
           questions.map((q) => (
             <View key={q.id} style={styles.card}>
               <Text style={styles.cardNo}>第 {q.sortOrder + 1} 题</Text>
-              <Text style={styles.cardText}>
+              <MathTextRenderer style={styles.cardText}>
                 {q.snapshot.questionText || '(无题干)'}
-              </Text>
+              </MathTextRenderer>
+              {Array.isArray(q.snapshot.options) && q.snapshot.options.length > 0 ? (
+                <View style={styles.optionsBlock}>
+                  {q.snapshot.options.map((o, i) => (
+                    <MathTextRenderer key={`${q.id}-${i}`} style={styles.optionText}>
+                      {`${o.label}. ${o.text}`}
+                    </MathTextRenderer>
+                  ))}
+                </View>
+              ) : null}
+              {q.snapshot.answer ? (
+                <MathTextRenderer style={styles.answerText}>
+                  答案：{q.snapshot.answer}
+                </MathTextRenderer>
+              ) : null}
             </View>
           ))
         )}
@@ -171,6 +186,10 @@ const createStyles = (theme: ThemeColors) =>
     elevation: 3,
   },
   cardNo: { fontSize: 14, fontWeight: '600', color: theme.text },
-  cardText: { fontSize: 15, color: theme.text },
+  cardText: { fontSize: 15, color: theme.text, lineHeight: 24 },
+  optionsBlock: { marginTop: 8, gap: 4 },
+  optionText: { fontSize: 14, color: theme.textSecondary, lineHeight: 22 },
+  answerText: { marginTop: 12, fontSize: 14, fontWeight: '600', color: theme.text, lineHeight: 22 },
+  analysisText: { marginTop: 8, fontSize: 13, color: theme.textSecondary, lineHeight: 22 },
   empty: { color: theme.textSecondary, textAlign: 'center', marginTop: SPACING.lg },
 });
