@@ -338,7 +338,15 @@ export default function MistakeDetailScreen() {
         hasCorrectAnswer: parsedVision.correctAnswer != null,
         confidence: typeof parsedVision.confidence === 'number' ? parsedVision.confidence : null,
       }));
-      if (typeof parsedVision.questionText !== 'string' || parsedVision.questionText.trim().length === 0) {
+      const questionText = typeof parsedVision.questionText === 'string' ? parsedVision.questionText.trim() : '';
+      const optionsCount = Array.isArray(parsedVision.options) ? parsedVision.options.length : 0;
+      const questionType = typeof parsedVision.questionType === 'string' ? parsedVision.questionType : '';
+      if (questionText.length === 0 || questionText.length < 5) {
+        Alert.alert('分析失败', '题目识别不完整，请重新拍摄清晰图片');
+        setAnalyzing(false);
+        return;
+      }
+      if ((questionType.includes('choice') || questionType.includes('选择')) && optionsCount > 0 && optionsCount < 2) {
         Alert.alert('分析失败', '题目识别不完整，请重新拍摄清晰图片');
         setAnalyzing(false);
         return;

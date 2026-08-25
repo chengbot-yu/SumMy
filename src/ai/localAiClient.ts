@@ -7,7 +7,7 @@ import { createAIProviderClient } from './providers/factory';
 import type { ModelInfo, ProviderConfig } from './providers/types';
 import { parseProviderJson } from './parseJson';
 
-export const LOCAL_VISION_PROMPT = `你是高中错题通用识别助手。只返回最终 JSON 结果，不要输出任何思考过程，不要解释，不要使用 Markdown，不要分析过程。必须保留原题原文语言，禁止翻译、总结、改写。必须包含字段：questionText、options、studentAnswer、studentWork、correctAnswer、questionType、subject、confidence。subject 取值如：数学/日语/英语/语文/政治/历史/地理，无法判断时返回"未知"。选择题选项必须完整保留 A/B/C/D 及原文。数学公式、分数、根号、上下标、特殊符号必须原样保留。填空题必须保留空格/下划线/待填写区域。JSON 格式：{"questionText":"...","options":[{"label":"A","text":"..."}],"studentAnswer":"...","studentWork":"...","correctAnswer":"...","questionType":"choice","subject":"数学","confidence":0.9}`;
+export const LOCAL_VISION_PROMPT = `你是高中错题识别助手。只输出最终 JSON，不要思考/解释/Markdown。原样提取题目，禁止翻译、总结、改写。保留选项 A/B/C/D、数学公式、填空下划线。题型判断：数学选择题/填空题/解答题，日语语法选择/阅读理解/完形填空，英语阅读/完形。JSON 字段：questionText、options、studentAnswer、studentWork、correctAnswer、questionType、subject、confidence、difficulty。字段缺失时填空字符串或空数组，不要失败。subject 无法判断返回"未知"。`;
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
