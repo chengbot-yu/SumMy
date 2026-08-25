@@ -1,0 +1,14 @@
+{
+  "id": "",
+  "subject": "数学",
+  "questionType": "选择题",
+  "image": "",
+  "expectedFields": [
+    "questionText",
+    "options",
+    "studentAnswer",
+    "correctAnswer",
+    "confidence"
+  ],
+  "notes": ""
+}
