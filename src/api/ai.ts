@@ -206,6 +206,11 @@ export async function analyzeReview(
     } catch {
       return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
     }
+    console.log('[AnalysisAI] difficulty debug', JSON.stringify({
+      hasDifficulty: analysisResult.difficulty !== undefined || analysisResult.difficultyScore !== undefined || analysisResult.difficulty_level !== undefined,
+      difficultyValue: analysisResult.difficulty ?? analysisResult.difficultyScore ?? analysisResult.difficulty_level ?? null,
+      responseKeys: Object.keys(analysisResult),
+    }));
     return {
       success: true,
       data: {

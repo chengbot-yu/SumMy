@@ -71,7 +71,7 @@ export async function analyzeReviewWithProvider(
   subjectName: string,
 ) {
   const client = createAIProviderClient(config);
-  const prompt = `请根据以下人工确认后的错题识别结果进行 AI 分析，返回 JSON：\n${JSON.stringify(reviewedVisionResult)}\n科目：${subjectName}`;
+  const prompt = `请根据以下人工确认后的错题识别结果进行 AI 分析，返回 JSON。必须包含 difficulty（0-1 数字，根据题目真实难度评估，不允许固定值）和 difficultyLabel（基础/中等/困难）。JSON：\n${JSON.stringify(reviewedVisionResult)}\n科目：${subjectName}`;
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   const requestChat = async () => {

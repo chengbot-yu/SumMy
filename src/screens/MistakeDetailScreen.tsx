@@ -251,7 +251,14 @@ export default function MistakeDetailScreen() {
         analysis_result: JSON.stringify(analysisResult ?? {}),
         knowledge_points: JSON.stringify((analysisResult as { knowledgePoints?: string[] } | undefined)?.knowledgePoints ?? []),
         error_reason: (analysisResult as { errorReason?: string } | undefined)?.errorReason ?? '',
-        difficulty: (analysisResult as { difficulty?: number } | undefined)?.difficulty ?? 0,
+        difficulty: (() => {
+          const raw = (analysisResult as Record<string, unknown> | undefined)?.difficulty
+            ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyScore
+            ?? (analysisResult as Record<string, unknown> | undefined)?.difficulty_level
+            ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyLabel;
+          const num = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
+          return Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0;
+        })(),
       });
     },
     [questionId],
@@ -625,8 +632,9 @@ export default function MistakeDetailScreen() {
               <View style={styles.field}>
                 <Text style={styles.label}>难度</Text>
                 <Text style={styles.value}>
-                  {analysis.difficulty <= 0.3 ? '基础' : analysis.difficulty <= 0.6 ? '中等' : '较难'}
-                  （{analysis.difficulty.toFixed(1)}）
+                  {analysis.difficulty <= 0
+                    ? '未评估'
+                    : `${analysis.difficulty <= 0.3 ? '基础' : analysis.difficulty <= 0.6 ? '中等' : '较难'}（${analysis.difficulty.toFixed(1)}）`}
                 </Text>
               </View>
 
