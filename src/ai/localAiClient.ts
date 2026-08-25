@@ -75,17 +75,29 @@ export async function analyzeReviewWithProvider(
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   try {
+    console.log('[AnalysisAI] request', JSON.stringify({ model, response_format: 'none', max_tokens: 2048, promptLength: prompt.length }));
     const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
     }, 60000);
     const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string } }>;
+      choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string }; finish_reason?: string }>;
       error?: { message?: string };
       output?: string;
       model?: string;
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     };
+    const choice = data.choices?.[0];
+    const message = choice?.message;
+    const content = message?.content || message?.reasoning_content || message?.text || message?.output_text || data.output;
+    console.log('[AnalysisAI] response', JSON.stringify({
+      status: res.status,
+      choicesLength: data.choices?.length ?? 0,
+      contentLength: content?.length ?? 0,
+      finish_reason: choice?.finish_reason,
+      usage: data.usage,
+    }));
     if (!res.ok) {
       const msg = data.error?.message ?? `HTTP ${res.status}`;
       if (res.status === 401 || res.status === 403) return { success: false, error: 'API Key 无效或没有权限' };
@@ -94,10 +106,8 @@ export async function analyzeReviewWithProvider(
     if (!Array.isArray(data.choices) || data.choices.length === 0) {
       return { success: false, error: 'AI模型未返回 choices，请检查中转站响应' };
     }
-    const message = data.choices[0]?.message;
-    const content = message?.content || message?.reasoning_content || message?.text || message?.output_text || data.output;
     if (!content) {
-      return { success: false, error: 'AI模型未返回生成内容，请检查模型能力或中转站响应' };
+      return { success: false, error: `AI模型未返回生成内容: finish_reason=${choice?.finish_reason ?? 'unknown'} usage=${JSON.stringify(data.usage ?? {})}` };
     }
     return { success: true, content };
   } catch (err) {
