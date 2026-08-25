@@ -75,6 +75,8 @@ export class OpenAICompatibleProvider implements AIProviderClient {
   }
 
   async analyzeImage(imageBase64: string, mimeType: string, prompt: string): Promise<AnalyzeImageResult> {
+    const startTime = Date.now();
+    const timeoutMs = 60000;
     try {
       const model = this.config.models[0];
       if (!model) {
@@ -96,37 +98,47 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         temperature: 0,
       };
       const endpoint = `${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`;
-      console.log('[VisionAI] request', JSON.stringify({
+      console.log('[VisionAI] start', JSON.stringify({
         providerName: this.config.name,
         baseUrlHost: this.config.baseUrl.replace(/(https?:\/\/[^/]+).*/, '$1'),
         model,
         endpoint,
+        imageSizeBytes: imageBase64.length,
+        timeoutMs,
       }));
       const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: authHeaders(this.config.apiKey),
         body: JSON.stringify(body),
-      }, 30000);
+      }, timeoutMs);
       const data = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
         model?: string;
         error?: { message?: string };
       };
+      const durationMs = Date.now() - startTime;
       if (!res.ok) {
         const msg = data.error?.message ?? `HTTP ${res.status}`;
-        console.log('[VisionAI] response', JSON.stringify({ status: res.status, bodyPreview: JSON.stringify(data).slice(0, 300) }));
+        console.log('[VisionAI] error', JSON.stringify({ type: 'http', status: res.status, durationMs, bodyPreview: JSON.stringify(data).slice(0, 300) }));
         if (msg.includes('image') || msg.includes('vision') || msg.includes('multimodal')) {
           return { success: false, error: '当前模型不支持图片识别' };
         }
         return { success: false, error: `HTTP ${res.status}: ${msg || '请求失败'}` };
       }
+      console.log('[VisionAI] success', JSON.stringify({ status: res.status, durationMs }));
       const content = data.choices?.[0]?.message?.content;
       if (!content) {
         return { success: false, error: '当前模型返回空结果' };
       }
       return { success: true, content, model: data.model ?? model };
-    } catch {
-      return { success: false, error: '网络连接失败或超时' };
+    } catch (err) {
+      const durationMs = Date.now() - startTime;
+      if (err instanceof Error && err.name === 'AbortError') {
+        console.log('[VisionAI] error', JSON.stringify({ type: 'timeout', durationMs, message: 'AI模型响应超时，请稍后重试' }));
+        return { success: false, error: 'AI模型响应超时，请稍后重试' };
+      }
+      console.log('[VisionAI] error', JSON.stringify({ type: 'network', durationMs, message: '无法连接AI服务，请检查网络或服务地址' }));
+      return { success: false, error: '无法连接AI服务，请检查网络或服务地址' };
     }
   }
 }
