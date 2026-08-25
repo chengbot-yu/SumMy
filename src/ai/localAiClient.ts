@@ -95,6 +95,7 @@ export async function analyzeReviewWithProvider(
       status: res.status,
       choicesLength: data.choices?.length ?? 0,
       contentLength: content?.length ?? 0,
+      reasoningContentLength: message?.reasoning_content?.length ?? 0,
       finish_reason: choice?.finish_reason,
       usage: data.usage,
     }));
@@ -113,9 +114,10 @@ export async function analyzeReviewWithProvider(
   };
   try {
     console.log('[AnalysisAI] input', JSON.stringify({
+      model,
       promptLength: prompt.length,
+      inputLength: JSON.stringify(reviewedVisionResult).length,
       questionTextLength: typeof reviewedVisionResult.questionText === 'string' ? reviewedVisionResult.questionText.length : 0,
-      inputJsonLength: JSON.stringify(reviewedVisionResult).length,
     }));
     const first = await requestChat();
     if (first.success) return first;

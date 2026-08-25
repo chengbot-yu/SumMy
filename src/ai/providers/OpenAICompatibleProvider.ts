@@ -140,6 +140,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string }; finish_reason?: string }>;
         model?: string;
         error?: { message?: string };
+        output?: string;
         usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
       };
       const durationMs = Date.now() - startTime;
