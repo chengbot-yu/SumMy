@@ -167,6 +167,9 @@ export class OpenAICompatibleProvider implements AIProviderClient {
       if (!content) {
         const finishReason = data.choices?.[0]?.finish_reason;
         const reasoningLength = data.choices?.[0]?.message?.reasoning_content?.length ?? 0;
+        if (reasoningLength > 0) {
+          return { success: false, error: 'Vision模型生成了推理但没有最终答案，请调整输出格式' };
+        }
         return { success: false, error: `AI模型未返回有效内容: finish_reason=${finishReason ?? 'unknown'} reasoningLength=${reasoningLength}` };
       }
       return { success: true, content, model: data.model ?? model };
