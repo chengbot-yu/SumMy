@@ -133,7 +133,7 @@ export default function AIProviderManager() {
       const result = await testVisionMinimalWithProvider({ ...provider, models: [model] });
       showToast(result.success
         ? `Vision Minimal OK\nstatus=${result.status} duration=${result.durationMs}ms`
-        : `Vision Minimal Fail\n${result.error ?? `status=${result.status}`}`);
+        : `Vision Minimal Fail\n${result.error ?? `status=${result.status}`}\n${result.body?.slice(0, 150) ?? ''}`);
     } catch {
       showToast('Vision 最小请求异常');
     } finally {
