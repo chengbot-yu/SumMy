@@ -74,12 +74,7 @@ export async function analyzeReviewWithProvider(
   const prompt = `请根据以下人工确认后的错题识别结果进行 AI 分析，返回 JSON：\n${JSON.stringify(reviewedVisionResult)}\n科目：${subjectName}`;
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
-  try {
-    console.log('[AnalysisAI] input', JSON.stringify({
-      promptLength: prompt.length,
-      questionTextLength: typeof reviewedVisionResult.questionText === 'string' ? reviewedVisionResult.questionText.length : 0,
-      inputJsonLength: JSON.stringify(reviewedVisionResult).length,
-    }));
+  const requestChat = async () => {
     console.log('[AnalysisAI] request', JSON.stringify({ model, response_format: 'none', max_tokens: 2048, promptLength: prompt.length }));
     const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
@@ -114,7 +109,21 @@ export async function analyzeReviewWithProvider(
     if (!content) {
       return { success: false, error: `AI模型未返回生成内容: finish_reason=${choice?.finish_reason ?? 'unknown'} usage=${JSON.stringify(data.usage ?? {})}` };
     }
-    return { success: true, content };
+    return { success: true as const, content };
+  };
+  try {
+    console.log('[AnalysisAI] input', JSON.stringify({
+      promptLength: prompt.length,
+      questionTextLength: typeof reviewedVisionResult.questionText === 'string' ? reviewedVisionResult.questionText.length : 0,
+      inputJsonLength: JSON.stringify(reviewedVisionResult).length,
+    }));
+    const first = await requestChat();
+    if (first.success) return first;
+
+    // 空内容/异常时最多重试一次（同模型、同输入）
+    const retry = await requestChat();
+    if (retry.success) return retry;
+    return { success: false, error: 'AI未返回有效分析结果，请重试' };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       return { success: false, error: 'AI 请求超时，请检查网络或稍后重试' };

@@ -315,6 +315,11 @@ export default function MistakeDetailScreen() {
         hasCorrectAnswer: parsedVision.correctAnswer != null,
         confidence: typeof parsedVision.confidence === 'number' ? parsedVision.confidence : null,
       }));
+      if (typeof parsedVision.questionText !== 'string' || parsedVision.questionText.trim().length === 0) {
+        Alert.alert('分析失败', '图片识别失败，请重新拍摄或上传清晰图片');
+        setAnalyzing(false);
+        return;
+      }
       const result = {
         success: true,
         data: {
