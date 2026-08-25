@@ -61,21 +61,21 @@ describe('preprocessImage —— 图片预处理', () => {
     expect(PREPROCESS_CONFIG.format).toBe('jpeg');
   });
 
-  test('compressImageForAI → 1024px 宽度，JPEG 0.8 压缩', async () => {
+  test('compressImageForAI → 768px 宽度，JPEG 0.75 压缩', async () => {
     mockManipulate
       .mockResolvedValueOnce({ uri: 'file:///tmp/orig.jpg', width: 2000, height: 1500 })
-      .mockResolvedValueOnce({ uri: 'file:///tmp/ai-copy.jpg', width: 1024, height: 768 });
+      .mockResolvedValueOnce({ uri: 'file:///tmp/ai-copy.jpg', width: 768, height: 576 });
 
     const uri = await compressImageForAI('file:///camera/photo.jpg');
 
     expect(uri).toBe('file:///tmp/ai-copy.jpg');
-    expect(mockManipulate.mock.calls[1][1]).toEqual([{ resize: { width: 1024 } }]);
-    expect(mockManipulate.mock.calls[1][2]).toEqual({ format: 'jpeg', compress: 0.8 });
+    expect(mockManipulate.mock.calls[1][1]).toEqual([{ resize: { width: 768 } }]);
+    expect(mockManipulate.mock.calls[1][2]).toEqual({ format: 'jpeg', compress: 0.75 });
   });
 
   test('AI_VISION_COMPRESS_CONFIG 常量正确', () => {
-    expect(AI_VISION_COMPRESS_CONFIG.maxWidth).toBe(1024);
-    expect(AI_VISION_COMPRESS_CONFIG.quality).toBe(0.8);
+    expect(AI_VISION_COMPRESS_CONFIG.maxWidth).toBe(768);
+    expect(AI_VISION_COMPRESS_CONFIG.quality).toBe(0.75);
     expect(AI_VISION_COMPRESS_CONFIG.format).toBe('jpeg');
   });
 });
