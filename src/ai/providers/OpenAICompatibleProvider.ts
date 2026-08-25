@@ -119,7 +119,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
             ],
           },
         ],
-        max_tokens: 2048,
+        max_tokens: 4096,
         temperature: 0,
       };
       const endpoint = `${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`;
@@ -162,9 +162,11 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         return { success: false, error: `HTTP ${res.status}: ${msg || '请求失败'}` };
       }
       console.log('[VisionAI] success', JSON.stringify({ status: res.status, durationMs }));
-      const content = data.choices?.[0]?.message?.content;
+      const content = data.choices?.[0]?.message?.content || data.output;
       if (!content) {
-        return { success: false, error: '当前模型返回空结果' };
+        const finishReason = data.choices?.[0]?.finish_reason;
+        const reasoningLength = data.choices?.[0]?.message?.reasoning_content?.length ?? 0;
+        return { success: false, error: `AI模型未返回有效内容: finish_reason=${finishReason ?? 'unknown'} reasoningLength=${reasoningLength}` };
       }
       return { success: true, content, model: data.model ?? model };
     } catch (err) {
