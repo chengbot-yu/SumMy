@@ -1,1 +1,84 @@
-[]
+[
+  {
+    "id": "foreign_language_001",
+    "subject": "foreign_language",
+    "type": "reading",
+    "image": "images/foreign_language/foreign_language_001.jpg",
+    "expected": {
+      "questionText": "現在、日本では日本人だけではなく、外国人も生活しています。街で外国人を見かけることも少なくないでしょう。学校では外国人の先生の授業を受けたり、留学生と一緒に学校生活を送ることもあります。日本では生活する外国人の数は増加の傾向にあります。多くの外国人と接する機会が増えると、相手とのコミュニケーションが必要です。その一つに、会話を挙げることができます。しかし、言語が違う人同士では、どのように接するべきですか。日本にやってきた外国人にとって、大きな問題のはずです。\n\n8. 筆者の最も言いたいことはどれですか。",
+      "options": [
+        "A. 街で外国人を見かけることが少なくなっています。",
+        "B. 外国人と接する時、英語で話したほうがいいです。",
+        "C. 言語が違う人同士でのコミュニケーションが必要です。",
+        "D. 在日外国人にとって、日本人との交流が大きな問題です。"
+      ],
+      "answer": "C",
+      "explanation": "文章强调随着外国人在日本生活增加，不同语言的人之间需要进行沟通交流。",
+      "knowledgePoint": "日语阅读理解：主旨判断"
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "normal"
+    }
+  },
+  {
+    "id": "history_001",
+    "subject": "history",
+    "type": "choice",
+    "image": "images/history/history_001.png",
+    "expected": {
+      "questionText": "新疆和田地区尼雅遗址出土的汉代木牍记载：“精绝国使者携葡萄酒三篓，诣敦煌谒护羌校尉。”同一区域墓葬发现带有“河内工官”铭文的弩机。这些文物可以佐证（ ）。",
+      "options": [
+        "A. 汉朝对西域的直接管辖",
+        "B. 丝绸之路推动了中外文化交流",
+        "C. 中原与西域的交流交往",
+        "D. 游牧民族在交往中不断封建化"
+      ],
+      "answer": "C",
+      "explanation": "材料体现汉代中原与西域之间存在人员、物品和制度文化交流。",
+      "knowledgePoint": "中国古代对外交流与丝绸之路"
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "normal"
+    }
+  },
+  {
+    "id": "geography_001",
+    "subject": "geography",
+    "type": "analysis",
+    "image": "images/geography/geography_001.jpg",
+    "expected": {
+      "questionText": "2022·广州一模 新桥水道是长江口崇明岛南侧河道中的深水沟槽，其冲淤变化受入海径流、涨潮流等因素影响。1998年长江流域特大洪水以及2003年长江三峡大坝蓄水发电都对新桥水道产生了重要影响。图7反映了1984-2020年新桥水道年平均冲淤变化。根据完成下列三题。",
+      "options": [
+        "14. 1984—1992年，新桥水道（ ）",
+        "15. 2003—2020年期间，新桥水道整体（ ）",
+        "16. 1998年，引起新桥水道冲淤量变化的主要原因是（ ）"
+      ],
+      "answer": "",
+      "explanation": "缺少原始冲淤变化曲线，无法确认选项答案。",
+      "knowledgePoint": "河流地貌与河口冲淤变化"
+    },
+    "metadata": {
+      "hasImage": true,
+      "imageType": "chart"
+    }
+  },
+  {
+    "id": "math_001",
+    "subject": "math",
+    "type": "proof",
+    "image": "images/math/math_001.jpg",
+    "expected": {
+      "questionText": "已知正项等差数列 {an} 的公差为2，前n项和为Sn，且S1+1、S2、S3+1成等比数列。\n\n(1) 求数列 {an} 的通项公式；\n(2) 若bn分奇偶定义，求数列 {bn} 的前4n项和T4n。",
+      "options": [],
+      "answer": "a_n=2n+1",
+      "explanation": "设首项为a1，由等比条件：(S2)^2=(S1+1)(S3+1)，解得a1=3，因此a_n=3+2(n-1)=2n+1。",
+      "knowledgePoint": "等差数列与等比数列综合"
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "formula"
+    }
+  }
+]
