@@ -75,6 +75,11 @@ export async function analyzeReviewWithProvider(
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   try {
+    console.log('[AnalysisAI] input', JSON.stringify({
+      promptLength: prompt.length,
+      questionTextLength: typeof reviewedVisionResult.questionText === 'string' ? reviewedVisionResult.questionText.length : 0,
+      inputJsonLength: JSON.stringify(reviewedVisionResult).length,
+    }));
     console.log('[AnalysisAI] request', JSON.stringify({ model, response_format: 'none', max_tokens: 2048, promptLength: prompt.length }));
     const res = await fetchWithTimeout(`${config.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',

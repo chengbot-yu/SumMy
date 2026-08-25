@@ -308,6 +308,13 @@ export default function MistakeDetailScreen() {
         setAnalyzing(false);
         return;
       }
+      console.log('[VisionAI] normalized', JSON.stringify({
+        questionTextLength: typeof parsedVision.questionText === 'string' ? parsedVision.questionText.length : 0,
+        optionsCount: Array.isArray(parsedVision.options) ? parsedVision.options.length : 0,
+        hasStudentAnswer: parsedVision.studentAnswer != null,
+        hasCorrectAnswer: parsedVision.correctAnswer != null,
+        confidence: typeof parsedVision.confidence === 'number' ? parsedVision.confidence : null,
+      }));
       const result = {
         success: true,
         data: {
