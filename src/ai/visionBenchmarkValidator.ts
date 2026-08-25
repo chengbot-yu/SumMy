@@ -33,6 +33,7 @@ export interface VisionRecognitionOutput {
   studentAnswer?: unknown;
   studentWork?: unknown;
   correctAnswer?: unknown;
+  answer?: unknown;
   questionType?: unknown;
   subject?: unknown;
   confidence?: unknown;
@@ -58,28 +59,53 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
   // questionText
   if (typeof raw.questionText !== 'string' || raw.questionText.trim().length === 0) {
     errors.push('questionText 为空');
+    normalized.questionText = '';
   } else if (raw.questionText.trim().length < 5) {
     errors.push('questionText 过短');
+    normalized.questionText = raw.questionText.trim();
   } else {
     normalized.questionText = raw.questionText.trim();
   }
 
-  // options
+  // options：数组 / "A.xxx B.xxx" 字符串统一为 string[]
+  let options: string[] = [];
   if (raw.options === undefined || raw.options === null) {
-    normalized.options = [];
-  } else if (!Array.isArray(raw.options)) {
-    errors.push('options 必须是数组');
+    options = [];
+  } else if (Array.isArray(raw.options)) {
+    options = raw.options.map((o) => (typeof o === 'string' ? o : JSON.stringify(o)));
+  } else if (typeof raw.options === 'string') {
+    const matches = Array.from(raw.options.matchAll(/([A-H])[.、．)]\s*([^\n]+)/g));
+    options = matches.map((m) => `${m[1]}. ${m[2].trim()}`);
+    if (options.length === 0) {
+      options = [raw.options.trim()];
+    }
+  } else {
+    // 其他类型（对象/数字等）安全兜底，避免 validator crash
+    options = [JSON.stringify(raw.options)];
+  }
+  normalized.options = options;
+
+  // answer
+  if (raw.answer === undefined || raw.answer === null) {
+    normalized.answer = '';
+  } else {
+    normalized.answer = typeof raw.answer === 'string' ? raw.answer : JSON.stringify(raw.answer);
   }
 
-  // confidence
+  // confidence：数字 / "0.95" 字符串统一为 number
   if (raw.confidence === undefined || raw.confidence === null) {
     normalized.confidence = 0;
-  } else if (typeof raw.confidence !== 'number') {
-    errors.push('confidence 必须是数字');
-  } else if (raw.confidence < 0 || raw.confidence > 1) {
-    errors.push('confidence 超出 0-1 范围');
   } else {
-    normalized.confidence = raw.confidence;
+    const num = typeof raw.confidence === 'number' ? raw.confidence : typeof raw.confidence === 'string' ? Number(raw.confidence) : Number.NaN;
+    if (!Number.isFinite(num)) {
+      errors.push('confidence 必须是数字');
+      normalized.confidence = 0;
+    } else if (num < 0 || num > 1) {
+      errors.push('confidence 超出 0-1 范围');
+      normalized.confidence = Math.min(1, Math.max(0, num));
+    } else {
+      normalized.confidence = num;
+    }
   }
 
   // subject

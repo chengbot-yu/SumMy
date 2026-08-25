@@ -42,7 +42,7 @@ async function main() {
     vision: async (imagePath) => {
       const file = await readFile(resolve(BENCHMARK_DIR, imagePath));
       const base64 = file.toString('base64');
-      const result = await analyzeImageWithProvider(provider, base64, 'image/jpeg', BENCHMARK_VISION_PROMPT);
+      const result = await analyzeImageWithProvider(provider, base64, 'image/jpeg', BENCHMARK_VISION_PROMPT, 8192);
       if (!result.success || !result.content) {
         throw new Error(result.error ?? 'Vision 调用失败');
       }

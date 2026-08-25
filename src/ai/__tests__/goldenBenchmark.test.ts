@@ -87,4 +87,26 @@ describe('golden benchmark framework', () => {
     const result = validateGoldenCase({ ...validCase, type: 'analysis' });
     expect(result.valid).toBe(true);
   });
+
+  it('normalizes confidence string to number', () => {
+    const result = validateVisionRecognitionOutput({ questionText: '这是一道历史题目', confidence: '0.95' });
+    expect(result.valid).toBe(true);
+    expect(result.normalized.confidence).toBe(0.95);
+  });
+
+  it('normalizes options string to array', () => {
+    const result = validateVisionRecognitionOutput({
+      questionText: '这是一道历史题目',
+      options: 'A. 甲\nB. 乙\nC. 丙\nD. 丁',
+      confidence: 0.9,
+    });
+    expect(result.valid).toBe(true);
+    expect(result.normalized.options).toHaveLength(4);
+  });
+
+  it('provides safe defaults for missing fields', () => {
+    const result = validateVisionRecognitionOutput({ questionText: '这是一道历史题目', confidence: 0.9 });
+    expect(result.normalized.options).toEqual([]);
+    expect(result.normalized.answer).toBe('');
+  });
 });

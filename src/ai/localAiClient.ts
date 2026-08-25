@@ -60,9 +60,10 @@ export async function analyzeImageWithProvider(
   imageBase64: string,
   mimeType: string,
   prompt: string = LOCAL_VISION_PROMPT,
+  maxTokens?: number,
 ) {
   const client = createAIProviderClient(config);
-  return client.analyzeImage(imageBase64, mimeType, prompt);
+  return client.analyzeImage(imageBase64, mimeType, prompt, maxTokens);
 }
 
 export async function analyzeReviewWithProvider(

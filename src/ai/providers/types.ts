@@ -37,5 +37,5 @@ export interface AnalyzeImageResult {
 export interface AIProviderClient {
   fetchModels(): Promise<ModelInfo[]>;
   testConnection(message: string): Promise<TestConnectionResult>;
-  analyzeImage(imageBase64: string, mimeType: string, prompt: string): Promise<AnalyzeImageResult>;
+  analyzeImage(imageBase64: string, mimeType: string, prompt: string, maxTokens?: number): Promise<AnalyzeImageResult>;
 }

@@ -94,7 +94,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
     }
   }
 
-  async analyzeImage(imageBase64: string, _mimeType: string, prompt: string): Promise<AnalyzeImageResult> {
+  async analyzeImage(imageBase64: string, _mimeType: string, prompt: string, maxTokens?: number): Promise<AnalyzeImageResult> {
     const startTime = Date.now();
     const timeoutMs = 60000;
     try {
@@ -119,7 +119,7 @@ export class OpenAICompatibleProvider implements AIProviderClient {
             ],
           },
         ],
-        max_tokens: 4096,
+        max_tokens: maxTokens ?? 4096,
         temperature: 0,
       };
       const endpoint = `${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`;

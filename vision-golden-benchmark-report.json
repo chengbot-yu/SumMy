@@ -5,16 +5,16 @@
   "accuracy": 25,
   "failures": [
     {
-      "id": "foreign_language_001",
-      "reason": "Vision 调用失败: Vision模型生成了推理但没有最终答案，请调整输出格式"
-    },
-    {
       "id": "history_001",
-      "reason": "confidence 必须是数字"
+      "reason": "Vision 调用失败: HTTP 402: Insufficient Balance"
     },
     {
       "id": "geography_001",
-      "reason": "options 必须是数组"
+      "reason": "Vision 调用失败: HTTP 402: Insufficient Balance"
+    },
+    {
+      "id": "math_001",
+      "reason": "Vision 调用失败: HTTP 402: Insufficient Balance"
     }
   ],
   "coverage": {
