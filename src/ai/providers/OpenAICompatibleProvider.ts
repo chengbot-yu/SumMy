@@ -95,7 +95,14 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         max_tokens: 2048,
         temperature: 0,
       };
-      const res = await fetchWithTimeout(`${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`, {
+      const endpoint = `${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`;
+      console.log('[VisionAI] request', JSON.stringify({
+        providerName: this.config.name,
+        baseUrlHost: this.config.baseUrl.replace(/(https?:\/\/[^/]+).*/, '$1'),
+        model,
+        endpoint,
+      }));
+      const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: authHeaders(this.config.apiKey),
         body: JSON.stringify(body),
@@ -107,10 +114,11 @@ export class OpenAICompatibleProvider implements AIProviderClient {
       };
       if (!res.ok) {
         const msg = data.error?.message ?? `HTTP ${res.status}`;
+        console.log('[VisionAI] response', JSON.stringify({ status: res.status, bodyPreview: JSON.stringify(data).slice(0, 300) }));
         if (msg.includes('image') || msg.includes('vision') || msg.includes('multimodal')) {
           return { success: false, error: '当前模型不支持图片识别' };
         }
-        return { success: false, error: msg };
+        return { success: false, error: `HTTP ${res.status}: ${msg || '请求失败'}` };
       }
       const content = data.choices?.[0]?.message?.content;
       if (!content) {
