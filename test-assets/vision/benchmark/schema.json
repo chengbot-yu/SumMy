@@ -12,7 +12,7 @@
       },
       "type": {
         "type": "string",
-        "enum": ["choice", "fill_blank", "reading", "proof", "calculation", "mixed"]
+        "enum": ["choice", "fill_blank", "reading", "proof", "calculation", "mixed", "analysis"]
       },
       "image": { "type": "string" },
       "expected": {

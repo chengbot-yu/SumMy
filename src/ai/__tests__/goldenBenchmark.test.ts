@@ -1,4 +1,4 @@
-import { getCoverageSummary, validateGoldenCase } from '../visionBenchmarkValidator';
+import { getCoverageSummary, validateGoldenCase, validateVisionRecognitionOutput, normalizeVisionSubject } from '../visionBenchmarkValidator';
 import { runGoldenBenchmark } from '../runGoldenBenchmark';
 
 const validCase = {
@@ -65,5 +65,26 @@ describe('golden benchmark framework', () => {
     expect(summary.bySubject.math).toBe(1);
     expect(summary.bySubject.foreign_language).toBe(1);
     expect(summary.coveredSubjects).toBe(2);
+  });
+
+  it('normalizeVisionSubject maps Chinese to English codes', () => {
+    expect(normalizeVisionSubject('历史')).toBe('history');
+    expect(normalizeVisionSubject('数学')).toBe('math');
+    expect(normalizeVisionSubject('地理')).toBe('geography');
+    expect(normalizeVisionSubject('政治')).toBe('politics');
+    expect(normalizeVisionSubject('语文')).toBe('chinese');
+    expect(normalizeVisionSubject('英语')).toBe('foreign_language');
+    expect(normalizeVisionSubject('日语')).toBe('foreign_language');
+  });
+
+  it('validateVisionRecognitionOutput normalizes subject', () => {
+    const result = validateVisionRecognitionOutput({ questionText: '这是一道历史题目', subject: '历史', confidence: 0.9 });
+    expect(result.valid).toBe(true);
+    expect(result.normalized.subject).toBe('history');
+  });
+
+  it('validateGoldenCase accepts analysis type', () => {
+    const result = validateGoldenCase({ ...validCase, type: 'analysis' });
+    expect(result.valid).toBe(true);
   });
 });

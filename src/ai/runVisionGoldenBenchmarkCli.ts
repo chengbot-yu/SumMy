@@ -16,6 +16,8 @@ const DATASET_PATH = resolve(BENCHMARK_DIR, 'dataset.json');
 const REPORT_PATH = resolve(PROJECT_ROOT, 'vision-golden-benchmark-report.json');
 const ENV_PATH = resolve(PROJECT_ROOT, 'server/.env');
 
+const BENCHMARK_VISION_PROMPT = `你是高中错题识别助手。只输出最终 JSON，不要思考/解释/Markdown。原样提取题目，禁止翻译、总结、改写。只输出 questionText、options、answer、subject、questionType、confidence 六个字段，不要输出 explanation/knowledgePoint。字段缺失时填空字符串或空数组。subject 用英文编码：math/history/geography/politics/chinese/foreign_language。`;
+
 async function loadApiKey(): Promise<string> {
   const raw = await readFile(ENV_PATH, 'utf8');
   const line = raw.split('\n').find((l) => l.startsWith('DEEPSEEK_API_KEY='));
@@ -40,7 +42,7 @@ async function main() {
     vision: async (imagePath) => {
       const file = await readFile(resolve(BENCHMARK_DIR, imagePath));
       const base64 = file.toString('base64');
-      const result = await analyzeImageWithProvider(provider, base64, 'image/jpeg');
+      const result = await analyzeImageWithProvider(provider, base64, 'image/jpeg', BENCHMARK_VISION_PROMPT);
       if (!result.success || !result.content) {
         throw new Error(result.error ?? 'Vision 调用失败');
       }

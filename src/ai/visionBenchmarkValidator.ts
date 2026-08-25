@@ -7,7 +7,24 @@
 export const VISION_SUBJECTS = ['数学', '日语', '英语', '语文', '政治', '历史', '地理', '未知'] as const;
 
 export const VISION_BENCHMARK_SUBJECTS = ['chinese', 'math', 'foreign_language', 'politics', 'history', 'geography'] as const;
-export const VISION_BENCHMARK_TYPES = ['choice', 'fill_blank', 'reading', 'proof', 'calculation', 'mixed'] as const;
+export const VISION_BENCHMARK_TYPES = ['choice', 'fill_blank', 'reading', 'proof', 'calculation', 'mixed', 'analysis'] as const;
+
+const SUBJECT_CN_TO_EN: Record<string, string> = {
+  '历史': 'history',
+  '数学': 'math',
+  '地理': 'geography',
+  '政治': 'politics',
+  '语文': 'chinese',
+  '英语': 'foreign_language',
+  '日语': 'foreign_language',
+};
+
+export function normalizeVisionSubject(subject: unknown): string {
+  if (typeof subject !== 'string') return '未知';
+  const trimmed = subject.trim();
+  if ((VISION_BENCHMARK_SUBJECTS as readonly string[]).includes(trimmed)) return trimmed;
+  return SUBJECT_CN_TO_EN[trimmed] ?? trimmed;
+}
 export const VISION_BENCHMARK_IMAGE_TYPES = ['normal', 'chart', 'map', 'contour_map', 'weather_chart', 'diagram', 'formula', 'table'] as const;
 
 export interface VisionRecognitionOutput {
@@ -69,9 +86,12 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
   if (raw.subject !== undefined && raw.subject !== null) {
     const subjectOk = typeof raw.subject === 'string'
       && ((VISION_SUBJECTS as readonly string[]).includes(raw.subject)
-        || (VISION_BENCHMARK_SUBJECTS as readonly string[]).includes(raw.subject));
+        || (VISION_BENCHMARK_SUBJECTS as readonly string[]).includes(raw.subject)
+        || normalizeVisionSubject(raw.subject) !== raw.subject);
     if (!subjectOk) {
       errors.push('subject 不在支持列表中');
+    } else {
+      normalized.subject = normalizeVisionSubject(raw.subject);
     }
   } else {
     normalized.subject = '未知';

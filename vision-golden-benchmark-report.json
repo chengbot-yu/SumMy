@@ -1,24 +1,20 @@
 {
   "totalCases": 4,
-  "passed": 0,
-  "failed": 4,
-  "accuracy": 0,
+  "passed": 1,
+  "failed": 3,
+  "accuracy": 25,
   "failures": [
     {
       "id": "foreign_language_001",
-      "reason": "Vision 调用失败: AI Provider 返回内容无法解析为 JSON：Unterminated string in JSON at position 167 (line 2 column 166)"
+      "reason": "Vision 调用失败: Vision模型生成了推理但没有最终答案，请调整输出格式"
     },
     {
       "id": "history_001",
-      "reason": "subject 不匹配: expected=history actual=历史"
+      "reason": "confidence 必须是数字"
     },
     {
-      "id": "case-2",
-      "reason": "type 非法"
-    },
-    {
-      "id": "math_001",
-      "reason": "Vision 调用失败: Vision模型生成了推理但没有最终答案，请调整输出格式"
+      "id": "geography_001",
+      "reason": "options 必须是数组"
     }
   ],
   "coverage": {
