@@ -21,7 +21,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { typography } from '../../theme/glass';
 import { useTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/theme';
-import { fetchModelsFromProvider, diagnoseProviderConnection, testVisionMinimalWithProvider } from '../../ai/localAiClient';
+import { fetchModelsFromProvider, diagnoseProviderConnection, testVisionMinimalWithProvider, analyzeReviewWithProvider } from '../../ai/localAiClient';
 import {
   deleteLocalProvider,
   getLocalProviderById,
@@ -86,6 +86,7 @@ export default function AIProviderManager() {
   const [toast, setToast] = useState('');
   const [diagnosing, setDiagnosing] = useState(false);
   const [visionTesting, setVisionTesting] = useState(false);
+  const [analysisTesting, setAnalysisTesting] = useState(false);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -137,6 +138,40 @@ export default function AIProviderManager() {
       showToast('Vision 最小请求异常');
     } finally {
       setVisionTesting(false);
+    }
+  };
+
+  const handleDeepSeekAnalysisTest = async () => {
+    const providerId = analysisProviderId || selectedProviderId || providers[0]?.id;
+    if (!providerId) {
+      showToast('请先配置 Analysis Provider');
+      return;
+    }
+    const provider = await getLocalProviderById(providerId);
+    const model = analysisModel || selectedModel || provider?.models[0];
+    if (!provider || !model) {
+      showToast('Analysis Provider 或模型不存在');
+      return;
+    }
+    const testVisionOutput = {
+      questionText: '已知函数 f(x)=x²-2x+3，求函数最小值。',
+      options: ['A. 1', 'B. 2', 'C. 3', 'D. 4'],
+      studentAnswer: 'A',
+      studentWork: '将函数配方得到 (x-1)²+2，所以选择A。',
+      correctAnswer: 'B',
+      questionType: 'choice',
+      confidence: 0.95,
+    };
+    setAnalysisTesting(true);
+    try {
+      const result = await analyzeReviewWithProvider({ ...provider, models: [model] }, testVisionOutput, '数学');
+      showToast(result.success
+        ? `DeepSeek OK content=${result.content?.length ?? 0}`
+        : `DeepSeek Fail ${result.error ?? '未知错误'}`);
+    } catch {
+      showToast('DeepSeek 分析测试异常');
+    } finally {
+      setAnalysisTesting(false);
     }
   };
 
@@ -693,6 +728,10 @@ export default function AIProviderManager() {
 
           <AnimatedPressable style={styles.saveBtn} onPress={handleVisionMinimalTest} disabled={visionTesting}>
             <Text style={styles.saveText}>{visionTesting ? 'Vision测试中...' : 'VISION MIN TEST'}</Text>
+          </AnimatedPressable>
+
+          <AnimatedPressable style={styles.saveBtn} onPress={handleDeepSeekAnalysisTest} disabled={analysisTesting}>
+            <Text style={styles.saveText}>{analysisTesting ? 'DeepSeek测试中...' : 'DEEPSEEK ANALYSIS TEST'}</Text>
           </AnimatedPressable>
 
           <AnimatedPressable style={styles.saveBtn} onPress={handleSaveSelection}>
