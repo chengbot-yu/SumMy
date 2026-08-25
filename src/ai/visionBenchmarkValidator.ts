@@ -6,6 +6,9 @@
 
 export const VISION_SUBJECTS = ['数学', '日语', '英语', '语文', '政治', '历史', '地理', '未知'] as const;
 
+export const VISION_BENCHMARK_SUBJECTS = ['chinese', 'math', 'english', 'japanese', 'politics', 'history', 'geography'] as const;
+export const VISION_BENCHMARK_TYPES = ['choice', 'fill_blank', 'reading', 'proof', 'calculation', 'mixed'] as const;
+
 export interface VisionRecognitionOutput {
   questionText?: unknown;
   options?: unknown;
@@ -63,7 +66,10 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
 
   // subject
   if (raw.subject !== undefined && raw.subject !== null) {
-    if (typeof raw.subject !== 'string' || !(VISION_SUBJECTS as readonly string[]).includes(raw.subject)) {
+    const subjectOk = typeof raw.subject === 'string'
+      && ((VISION_SUBJECTS as readonly string[]).includes(raw.subject)
+        || (VISION_BENCHMARK_SUBJECTS as readonly string[]).includes(raw.subject));
+    if (!subjectOk) {
       errors.push('subject 不在支持列表中');
     }
   } else {
@@ -71,4 +77,78 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
   }
 
   return { valid: errors.length === 0, errors, normalized };
+}
+
+export interface GoldenBenchmarkCase {
+  id: string;
+  subject: string;
+  type: string;
+  image: string;
+  expected: {
+    questionText: string;
+    options?: unknown[];
+    answer?: string;
+    explanation?: string;
+    knowledgePoint?: string;
+  };
+  metadata?: Record<string, unknown>;
+}
+
+export interface GoldenCaseValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+export function validateGoldenCase(input: unknown): GoldenCaseValidationResult {
+  const errors: string[] = [];
+
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    return { valid: false, errors: ['Golden case 必须是对象'] };
+  }
+  const c = input as Record<string, unknown>;
+  if (typeof c.id !== 'string' || c.id.trim() === '') errors.push('id 缺失');
+  if (typeof c.image !== 'string' || c.image.trim() === '') errors.push('image 缺失');
+  if (typeof c.subject !== 'string' || !(VISION_BENCHMARK_SUBJECTS as readonly string[]).includes(c.subject)) {
+    errors.push('subject 非法');
+  }
+  if (typeof c.type !== 'string' || !(VISION_BENCHMARK_TYPES as readonly string[]).includes(c.type)) {
+    errors.push('type 非法');
+  }
+  if (c.expected === null || typeof c.expected !== 'object' || Array.isArray(c.expected)) {
+    errors.push('expected 缺失');
+  } else {
+    const exp = c.expected as Record<string, unknown>;
+    if (typeof exp.questionText !== 'string' || exp.questionText.trim() === '') {
+      errors.push('expected.questionText 缺失');
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+export interface CoverageSummary {
+  totalCases: number;
+  bySubject: Record<string, number>;
+  coveredSubjects: number;
+  totalSupportedSubjects: number;
+  coveragePercentage: number;
+}
+
+export function getCoverageSummary(cases: unknown[]): CoverageSummary {
+  const bySubject: Record<string, number> = {};
+  for (const c of cases) {
+    const s = (c as Record<string, unknown>)?.subject;
+    if (typeof s === 'string') {
+      bySubject[s] = (bySubject[s] ?? 0) + 1;
+    }
+  }
+  const coveredSubjects = Object.keys(bySubject).filter((s) => bySubject[s] > 0).length;
+  const totalSupportedSubjects = VISION_BENCHMARK_SUBJECTS.length;
+  return {
+    totalCases: cases.length,
+    bySubject,
+    coveredSubjects,
+    totalSupportedSubjects,
+    coveragePercentage: totalSupportedSubjects > 0 ? Math.round((coveredSubjects / totalSupportedSubjects) * 1000) / 10 : 0,
+  };
 }

@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "subject", "type", "image", "expected"],
+    "properties": {
+      "id": { "type": "string" },
+      "subject": {
+        "type": "string",
+        "enum": ["chinese", "math", "english", "japanese", "politics", "history", "geography"]
+      },
+      "type": {
+        "type": "string",
+        "enum": ["choice", "fill_blank", "reading", "proof", "calculation", "mixed"]
+      },
+      "image": { "type": "string" },
+      "expected": {
+        "type": "object",
+        "required": ["questionText"],
+        "properties": {
+          "questionText": { "type": "string" },
+          "options": { "type": "array" },
+          "answer": { "type": "string" },
+          "explanation": { "type": "string" },
+          "knowledgePoint": { "type": "string" }
+        }
+      },
+      "metadata": { "type": "object" }
+    }
+  }
+}
