@@ -42,6 +42,10 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+function isConfigEnabled(config: AIModelConfig): boolean {
+  return !!config.enabled && !!config.baseUrl.trim() && !!config.apiKey.trim() && !!config.model.trim();
+}
+
 export default function ProfileScreen() {
   const { theme, mode, setMode, profile, updateProfile } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -167,21 +171,16 @@ export default function ProfileScreen() {
         <View style={styles.coreGlass}>
           <View style={styles.coreItem}>
             <Text style={[styles.coreValue, typography.title]}>
-              {textConfig.enabled ? '已启用' : '未配置'}
+              {isConfigEnabled(textConfig) ? '已启用' : '未启用'}
             </Text>
             <Text style={[styles.coreLabel, typography.caption]}>文字 AI</Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.coreItem}>
             <Text style={[styles.coreValue, typography.title]}>
-              {imageConfig.enabled ? '已启用' : '未配置'}
+              {isConfigEnabled(imageConfig) ? '已启用' : '未启用'}
             </Text>
             <Text style={[styles.coreLabel, typography.caption]}>图像 AI</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.coreItem}>
-            <Text style={[styles.coreValue, typography.title]}>本地</Text>
-            <Text style={[styles.coreLabel, typography.caption]}>数据存储</Text>
           </View>
         </View>
 
