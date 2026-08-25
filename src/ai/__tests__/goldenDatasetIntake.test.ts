@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { runGoldenDatasetIntake } from '../goldenDatasetIntake';
+import { join, resolve } from 'node:path';
+import { runGoldenDatasetIntake, generatePendingDataset } from '../goldenDatasetIntake';
 
 async function makeBenchmark(cases: unknown[]): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'golden-intake-'));
@@ -65,5 +65,34 @@ describe('runGoldenDatasetIntake', () => {
     expect(report.totalImages).toBe(6);
     expect(Object.keys(report.bySubject).sort()).toEqual(['chinese', 'foreign_language', 'geography', 'history', 'math', 'politics']);
     await rm(dir, { recursive: true, force: true });
+  });
+
+  it('generatePendingDataset creates empty expected template', async () => {
+    const dir = await makeBenchmark([]);
+    await mkdir(join(dir, 'images', 'math'), { recursive: true });
+    await writeFile(join(dir, 'images', 'math', 'math_001.jpg'), 'x', 'utf8');
+    await writeFile(join(dir, 'images', 'math', 'math_002.jpg'), 'x', 'utf8');
+    const cases = await generatePendingDataset(dir);
+    expect(cases).toHaveLength(2);
+    expect(cases[0].id).toBe('math_001');
+    expect(cases[1].id).toBe('math_002');
+    expect(cases[0].expected.questionText).toBe('');
+    expect(cases[0].expected.options).toEqual([]);
+    expect(cases[0].metadata?.imageType).toBe('normal');
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('pending-dataset.json exists and is structurally valid', async () => {
+    const path = resolve(__dirname, '../../../test-assets/vision/benchmark/pending-dataset.json');
+    const raw = await readFile(path, 'utf8');
+    const data = JSON.parse(raw) as Array<Record<string, unknown>>;
+    expect(Array.isArray(data)).toBe(true);
+    expect(data.length).toBeGreaterThan(0);
+    for (const c of data) {
+      expect(c).toHaveProperty('id');
+      expect(c).toHaveProperty('subject');
+      expect(c).toHaveProperty('image');
+      expect((c.expected as Record<string, unknown>).questionText).toBe('');
+    }
   });
 });

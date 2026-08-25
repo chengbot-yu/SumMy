@@ -6,6 +6,7 @@
 
 import { access, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { GoldenBenchmarkCase } from './visionBenchmarkValidator';
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
@@ -73,4 +74,47 @@ export async function runGoldenDatasetIntake(benchmarkDir: string): Promise<Gold
   }
 
   return { totalImages: imagePaths.length, bySubject, labeled, pending, missingCases };
+}
+
+/** 扫描 images/ 并生成待人工标注的 pending dataset（expected 全部留空）。 */
+export async function generatePendingDataset(benchmarkDir: string): Promise<GoldenBenchmarkCase[]> {
+  const imagesDir = join(benchmarkDir, 'images');
+  let imagePaths: string[] = [];
+  try {
+    const entries = await readdir(imagesDir, { recursive: true });
+    imagePaths = entries
+      .filter((p) => {
+        const parts = p.toLowerCase().split('.');
+        const ext = parts.length > 1 ? parts.pop() : '';
+        return IMAGE_EXTENSIONS.has(`.${ext}`);
+      })
+      .map((p) => `images/${p.replace(/\\/g, '/')}`)
+      .sort();
+  } catch {
+    imagePaths = [];
+  }
+
+  const counters: Record<string, number> = {};
+  return imagePaths.map((image) => {
+    const subject = image.split('/')[1] ?? 'unknown';
+    const count = (counters[subject] ?? 0) + 1;
+    counters[subject] = count;
+    return {
+      id: `${subject}_${String(count).padStart(3, '0')}`,
+      subject,
+      type: '',
+      image,
+      expected: {
+        questionText: '',
+        options: [],
+        answer: '',
+        explanation: '',
+        knowledgePoint: '',
+      },
+      metadata: {
+        hasImage: false,
+        imageType: 'normal',
+      },
+    };
+  });
 }

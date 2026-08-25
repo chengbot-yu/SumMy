@@ -1,0 +1,70 @@
+[
+  {
+    "id": "foreign_language_001",
+    "subject": "foreign_language",
+    "type": "",
+    "image": "images/foreign_language/foreign_language_001.jpg",
+    "expected": {
+      "questionText": "",
+      "options": [],
+      "answer": "",
+      "explanation": "",
+      "knowledgePoint": ""
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "normal"
+    }
+  },
+  {
+    "id": "geography_001",
+    "subject": "geography",
+    "type": "",
+    "image": "images/geography/math_001.jpg",
+    "expected": {
+      "questionText": "",
+      "options": [],
+      "answer": "",
+      "explanation": "",
+      "knowledgePoint": ""
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "normal"
+    }
+  },
+  {
+    "id": "history_001",
+    "subject": "history",
+    "type": "",
+    "image": "images/history/history_001.png",
+    "expected": {
+      "questionText": "",
+      "options": [],
+      "answer": "",
+      "explanation": "",
+      "knowledgePoint": ""
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "normal"
+    }
+  },
+  {
+    "id": "math_001",
+    "subject": "math",
+    "type": "",
+    "image": "images/math/math_001.jpg",
+    "expected": {
+      "questionText": "",
+      "options": [],
+      "answer": "",
+      "explanation": "",
+      "knowledgePoint": ""
+    },
+    "metadata": {
+      "hasImage": false,
+      "imageType": "normal"
+    }
+  }
+]

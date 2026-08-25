@@ -44,6 +44,18 @@ subject_number.jpg
   images/math/math_002.jpg
   ```
 
+## 人工填写规则（pending-dataset.json）
+
+- `questionText`：填写图片中的完整题目
+- `options`：填写所有选项（A/B/C/D）
+- `answer`：填写正确答案
+- `explanation`：可选
+- `knowledgePoint`：可选
+
+禁止：
+- 使用 AI 自动输出作为 Golden 标准
+- 将 `expected` 留空后直接作为已完成标注
+
 ## 原则
 - `expected` 必须由人工确认，禁止保存 AI 自动生成结果
 - 图片必须是真实脱敏错题图片
