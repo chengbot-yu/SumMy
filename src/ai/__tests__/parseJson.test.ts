@@ -20,6 +20,11 @@ describe('parseProviderJson', () => {
     expect(parseProviderJson(content)).toEqual({ a: 1 });
   });
 
+  it('parses final JSON after reasoning text', () => {
+    const content = 'thinking... 解析过程...\n答案如下：{"a":1}';
+    expect(parseProviderJson(content)).toEqual({ a: 1 });
+  });
+
   it('throws for non-JSON', () => {
     expect(() => parseProviderJson('hello world')).toThrow('无法解析');
   });

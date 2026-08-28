@@ -16,7 +16,7 @@ const DATASET_PATH = resolve(BENCHMARK_DIR, 'dataset.json');
 const REPORT_PATH = resolve(PROJECT_ROOT, 'vision-golden-benchmark-report.json');
 const ENV_PATH = resolve(PROJECT_ROOT, 'server/.env');
 
-const BENCHMARK_VISION_PROMPT = `你是高中错题识别助手。只输出最终 JSON，不要思考/解释/Markdown。原样提取题目，禁止翻译、总结、改写。只输出 questionText、options、answer、subject、questionType、confidence 六个字段，不要输出 explanation/knowledgePoint。字段缺失时填空字符串或空数组。subject 用英文编码：math/history/geography/politics/chinese/foreign_language。`;
+const BENCHMARK_VISION_PROMPT = `你是高中错题识别助手。只输出最终 JSON，不要思考/解释/Markdown。原样提取题目，禁止翻译、总结、改写。studentAnswer 必须来自图片中学生实际作答，看不到则返回空字符串，禁止猜测。correctAnswer 是标准答案，与 studentAnswer 独立。只输出 questionText、options、studentAnswer、correctAnswer、subject、questionType、confidence 七个字段，不要输出 explanation/knowledgePoint。字段缺失时填空字符串或空数组。subject 用英文编码：math/history/geography/politics/chinese/foreign_language。`;
 
 async function loadApiKey(): Promise<string> {
   const raw = await readFile(ENV_PATH, 'utf8');

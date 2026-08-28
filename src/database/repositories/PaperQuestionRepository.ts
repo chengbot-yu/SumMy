@@ -18,6 +18,11 @@ export interface PaperQuestionSnapshot {
   /** 图片引用（image_records.file_path 相对路径；无图为 null）。 */
   image: string | null;
   answer: string;
+  /** 学生实际作答（可选；与 answer 严格区分）。 */
+    studentAnswer?: string;
+  diagramType?: string;
+  diagramDescription?: string;
+  hint?: string;
   knowledgePoints: string[];
   difficulty: number;
   /** 公式 LaTeX 文本（可选；PDF 渲染时以普通文本降级显示）。 */
@@ -55,6 +60,10 @@ function safeParseSnapshot(raw: string): PaperQuestionSnapshot {
       answer: typeof parsed.answer === 'string' ? parsed.answer : '',
       knowledgePoints: Array.isArray(parsed.knowledgePoints) ? parsed.knowledgePoints as string[] : [],
       difficulty: typeof parsed.difficulty === 'number' ? parsed.difficulty : 0,
+            ...(typeof parsed.studentAnswer === 'string' ? { studentAnswer: parsed.studentAnswer } : {}),
+      ...(typeof parsed.diagramType === 'string' ? { diagramType: parsed.diagramType } : {}),
+      ...(typeof parsed.diagramDescription === 'string' ? { diagramDescription: parsed.diagramDescription } : {}),
+      ...(typeof parsed.hint === 'string' ? { hint: parsed.hint } : {}),
       ...(typeof parsed.formulaText === 'string' ? { formulaText: parsed.formulaText } : {}),
     };
   } catch {

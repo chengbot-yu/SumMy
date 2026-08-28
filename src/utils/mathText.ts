@@ -93,9 +93,8 @@ export function convertLatexToUnicode(input: string | null | undefined): string 
 
   out = replaceGreek(out);
 
-  // 清理花括号和反斜杠残留
+  // 清理反斜杠残留（保留花括号，避免集合/大括号公式丢失）
   out = out
-    .replace(/[{}]/g, '')
     .replace(/\\left\b/g, '')
     .replace(/\\right\b/g, '');
 

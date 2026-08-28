@@ -35,6 +35,36 @@ function base64Magic(b64: string): string {
   return [b0, b1, b2].map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join('');
 }
 
+type ChatMessageLike = {
+  content?: unknown;
+  reasoning?: unknown;
+  thinking?: unknown;
+  text?: unknown;
+  output_text?: unknown;
+};
+
+/** 安全提取 Provider 最终文本字段：content（string/数组）→ output_text → text → output。 */
+function extractChatTextFromMessage(message: ChatMessageLike | undefined): string {
+  if (!message) return '';
+  const fromContent = message.content;
+  let text = '';
+  if (typeof fromContent === 'string') {
+    text = fromContent;
+  } else if (Array.isArray(fromContent)) {
+    for (const part of fromContent) {
+      if (typeof part === 'string') {
+        text += part;
+      } else if (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string') {
+        text += (part as { text: string }).text;
+      }
+    }
+  }
+  if (text.trim()) return text;
+  if (typeof message.output_text === 'string' && message.output_text.trim()) return message.output_text;
+  if (typeof message.text === 'string' && message.text.trim()) return message.text;
+  return '';
+}
+
 function authHeaders(apiKey: string): Record<string, string> {
   return {
     'Content-Type': 'application/json',
@@ -137,20 +167,28 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         body: JSON.stringify(body),
       }, timeoutMs);
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string; reasoning_content?: string; text?: string; output_text?: string }; finish_reason?: string }>;
+        choices?: Array<{ message?: { content?: unknown; reasoning_content?: string; reasoning?: string; thinking?: string; text?: string; output_text?: string }; finish_reason?: string }>;
         model?: string;
         error?: { message?: string };
-        output?: string;
+        output?: unknown;
+        output_text?: unknown;
         usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
       };
       const durationMs = Date.now() - startTime;
       const firstMessage = data.choices?.[0]?.message;
+      const contentType = typeof firstMessage?.content === 'string'
+        ? 'string'
+        : Array.isArray(firstMessage?.content)
+          ? 'array'
+          : typeof firstMessage?.content;
+      const finalText = extractChatTextFromMessage(firstMessage) || extractChatTextFromMessage({ content: data.output_text }) || extractChatTextFromMessage({ content: data.output });
       console.log('[VisionAI] response raw', JSON.stringify({
         status: res.status,
         choicesLength: data.choices?.length ?? 0,
         messageKeys: firstMessage ? Object.keys(firstMessage) : [],
-        contentLength: firstMessage?.content?.length ?? 0,
-        reasoningContentLength: firstMessage?.reasoning_content?.length ?? 0,
+        contentType,
+        contentLength: finalText.length,
+        reasoningContentLength: firstMessage?.reasoning_content?.length ?? firstMessage?.reasoning?.length ?? firstMessage?.thinking?.length ?? 0,
         finish_reason: data.choices?.[0]?.finish_reason,
         usage: data.usage,
       }));
@@ -163,10 +201,10 @@ export class OpenAICompatibleProvider implements AIProviderClient {
         return { success: false, error: `HTTP ${res.status}: ${msg || '请求失败'}` };
       }
       console.log('[VisionAI] success', JSON.stringify({ status: res.status, durationMs }));
-      const content = data.choices?.[0]?.message?.content || data.output;
+      const content = finalText;
       if (!content) {
         const finishReason = data.choices?.[0]?.finish_reason;
-        const reasoningLength = data.choices?.[0]?.message?.reasoning_content?.length ?? 0;
+        const reasoningLength = firstMessage?.reasoning_content?.length ?? firstMessage?.reasoning?.length ?? firstMessage?.thinking?.length ?? 0;
         if (reasoningLength > 0) {
           return { success: false, error: 'Vision模型生成了推理但没有最终答案，请调整输出格式' };
         }

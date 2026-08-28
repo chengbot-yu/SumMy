@@ -139,6 +139,21 @@ export default function ExamDetailScreen({ route }: Props) {
                   ))}
                 </View>
               ) : null}
+                            {q.snapshot.diagramType && q.snapshot.diagramType !== 'none' ? (
+                <View style={styles.optionsBlock}>
+                  <Text style={styles.optionText}>图示：{q.snapshot.diagramDescription || q.snapshot.diagramType}</Text>
+                </View>
+              ) : null}
+              {q.snapshot.hint ? (
+                <View style={styles.optionsBlock}>
+                  <Text style={styles.optionText}>提示：{q.snapshot.hint}</Text>
+                </View>
+              ) : null}
+              {q.snapshot.studentAnswer ? (
+                <MathTextRenderer style={styles.answerText}>
+                  学生答案：{q.snapshot.studentAnswer}
+                </MathTextRenderer>
+              ) : null}
               {q.snapshot.answer ? (
                 <MathTextRenderer style={styles.answerText}>
                   答案：{q.snapshot.answer}

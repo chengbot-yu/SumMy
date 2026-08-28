@@ -28,7 +28,11 @@ export interface QuestionMaterial {
   images: string[];
   questionType: string;
   formulaText: string | null;
+  diagramType: string;
+  diagramDescription: string;
+  hint: string;
   correctAnswer: string;
+  studentAnswer: string;
   knowledgePoints: string[];
   difficulty: number;
   /** 是否有可用的 vision_result。 */
@@ -47,7 +51,11 @@ const EMPTY_MATERIAL: QuestionMaterial = {
   images: [],
   questionType: '',
   formulaText: null,
+    diagramType: 'none',
+  diagramDescription: '',
+  hint: '',
   correctAnswer: '',
+  studentAnswer: '',
   knowledgePoints: [],
   difficulty: 0,
   hasVisionResult: false,
@@ -69,15 +77,33 @@ function safeStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-function safeOptions(value: unknown): Array<{ label: string; text: string }> {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((o): o is { label?: unknown; text?: unknown } => !!o && typeof o === 'object')
-    .map((o) => ({
-      label: typeof o.label === 'string' ? o.label : '',
-      text: typeof o.text === 'string' ? o.text : '',
-    }))
-    .filter((o) => o.label.length > 0 || o.text.length > 0);
+export function safeOptions(value: unknown): Array<{ label: string; text: string }> {
+  const normalizeLine = (line: string): { label: string; text: string } | null => {
+    const m = line.trim().match(/^([A-H])[.、．)]\s*(.*)$/);
+    if (m) return { label: m[1], text: m[2].trim() };
+    return line.trim() ? { label: '', text: line.trim() } : null;
+  };
+
+  if (!Array.isArray(value)) {
+    if (typeof value === 'string') {
+      return value.split('\n').map(normalizeLine).filter((o): o is { label: string; text: string } => !!o && o.text.length > 0);
+    }
+    return [];
+  }
+
+  const result: Array<{ label: string; text: string }> = [];
+  for (const o of value) {
+    if (typeof o === 'string') {
+      const parsed = normalizeLine(o);
+      if (parsed) result.push(parsed);
+    } else if (o && typeof o === 'object') {
+      const obj = o as { label?: unknown; text?: unknown };
+      const label = typeof obj.label === 'string' ? obj.label : '';
+      const text = typeof obj.text === 'string' ? obj.text : '';
+      if (label.length > 0 || text.length > 0) result.push({ label, text });
+    }
+  }
+  return result;
 }
 
 /**
@@ -93,7 +119,11 @@ export function extractQuestionMaterial(
 
   // 基础列（独立列，最可靠）
   material.difficulty = typeof row.difficulty === 'number' ? row.difficulty : 0;
-  material.correctAnswer = row.correct_answer ?? '';
+    material.correctAnswer = row.correct_answer ?? '';
+  const ar = safeParseJson(row.analysis_result);
+  if (ar && typeof ar === 'object' && typeof (ar as Record<string, unknown>).hint === 'string') {
+    material.hint = (ar as Record<string, string>).hint;
+  }
   const kpJson = safeParseJson(row.knowledge_points);
   material.knowledgePoints = safeStringArray(kpJson);
 
@@ -112,14 +142,23 @@ export function extractQuestionMaterial(
     material.questionText = vo.questionText;
   }
   material.options = safeOptions(vo.options);
-  if (typeof vo.questionType === 'string') {
+    if (typeof vo.questionType === 'string') {
     material.questionType = vo.questionType;
+  }
+  if (typeof vo.diagramType === 'string' && vo.diagramType.length > 0) {
+    material.diagramType = vo.diagramType;
+  }
+  if (typeof vo.diagramDescription === 'string') {
+    material.diagramDescription = vo.diagramDescription;
   }
   if (typeof vo.formulaText === 'string' && vo.formulaText.length > 0) {
     material.formulaText = vo.formulaText;
   }
   if (typeof vo.correctAnswer === 'string' && vo.correctAnswer.length > 0) {
     material.correctAnswer = vo.correctAnswer;
+  }
+  if (typeof vo.studentAnswer === 'string') {
+    material.studentAnswer = vo.studentAnswer;
   }
 
   // 多题模式：questions 数组（题干在数组内）

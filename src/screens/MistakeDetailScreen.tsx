@@ -19,6 +19,7 @@ import { getDatabase } from '../database/db';
 import { SettingsRepository } from '../database/repositories/SettingsRepository';
 import { WrongQuestionRepository } from '../database/repositories/WrongQuestionRepository';
 import { ImageRecordRepository } from '../database/repositories/ImageRecordRepository';
+import { safeOptions } from '../database/repositories/MistakeSelectionRepository';
 import { analyzeReview } from '../api/ai';
 import { getLocalProviderById } from '../ai/providerStorage';
 import { analyzeImageWithProvider } from '../ai/localAiClient';
@@ -60,14 +61,16 @@ interface AnalysisData {
   errorReason: string;
   difficulty: number;
   analysisResult: string;
-  /** 详细解析正文（仅 analysis 字段；兼容纯文本旧数据）。 */
-  analysisText: string;
   /** Phase 8.2：简短总结。 */
   summary?: string;
   /** Phase 8.2：避免方法。 */
   avoidMethod?: string;
   /** Phase 8.2：推荐训练方向。 */
   nextTraining?: string;
+  /** Phase：简短提示，不等同于完整答案。 */
+  hint?: string;
+  /** Phase：详细解析正文。 */
+  analysisText: string;
 }
 
 interface DetailData {
@@ -77,10 +80,12 @@ interface DetailData {
   createdAt: string;
   imageUris: string[];
   analysis: AnalysisData | null;
-  visionText: string | null;
+    visionText: string | null;
   visionOptions: Array<{ label: string; text: string }> | null;
   visionStudentAnswer: string | null;
   visionStudentWork: string | null;
+  visionDiagramType: string | null;
+  visionDiagramDescription: string | null;
   /** 多题模式：编号答案列表（如 [{41,B},{42,A}]）。 */
   visionStudentAnswers: Array<{ questionNo: number; answer: string }> | null;
   /** 多题模式：完整题目列表（含题干/选项/答案）。 */
@@ -135,7 +140,7 @@ export default function MistakeDetailScreen() {
         } catch {
           // 保持原始字符串
         }
-        analysis = {
+                analysis = {
           analysisStatus: question.analysis_status,
           extractedText: question.extracted_text,
           knowledgePoints: (() => {
@@ -148,14 +153,18 @@ export default function MistakeDetailScreen() {
           summary: typeof parsedAnalysis === 'object' && parsedAnalysis !== null && typeof (parsedAnalysis as Record<string, unknown>).summary === 'string' ? (parsedAnalysis as Record<string, unknown>).summary as string : undefined,
           avoidMethod: typeof parsedAnalysis === 'object' && parsedAnalysis !== null && typeof (parsedAnalysis as Record<string, unknown>).avoidMethod === 'string' ? (parsedAnalysis as Record<string, unknown>).avoidMethod as string : undefined,
           nextTraining: typeof parsedAnalysis === 'object' && parsedAnalysis !== null && typeof (parsedAnalysis as Record<string, unknown>).nextTraining === 'string' ? (parsedAnalysis as Record<string, unknown>).nextTraining as string : undefined,
+          hint: typeof parsedAnalysis === 'object' && parsedAnalysis !== null && typeof (parsedAnalysis as Record<string, unknown>).hint === 'string' ? (parsedAnalysis as Record<string, unknown>).hint as string : undefined,
         };
+        console.log('[Repository Load] difficulty =', question.difficulty);
       }
 
       // 解析 Vision 结果
       let visionText: string | null = null;
       let visionOptions: Array<{ label: string; text: string }> | null = null;
       let visionStudentAnswer: string | null = null;
-      let visionStudentWork: string | null = null;
+        let visionStudentWork: string | null = null;
+  let visionDiagramType: string | null = null;
+  let visionDiagramDescription: string | null = null;
       let visionStudentAnswers: Array<{ questionNo: number; answer: string }> | null = null;
       let visionQuestions: Array<{ questionNo?: number; questionText: string; options: Array<{ label: string; text: string }>; studentAnswer: string | null }> | null = null;
       let visionConfidence: number | null = null;
@@ -164,11 +173,18 @@ export default function MistakeDetailScreen() {
         try {
           const vr = JSON.parse(question.vision_result);
           visionText = vr.questionText ?? null;
-          visionOptions = Array.isArray(vr.options) ? vr.options : null;
+          visionOptions = safeOptions(vr.options);
           visionStudentAnswer = vr.studentAnswer ?? null;
-          visionStudentWork = vr.studentWork ?? null;
+                    visionStudentWork = vr.studentWork ?? null;
+          visionDiagramType = typeof vr.diagramType === 'string' ? vr.diagramType : null;
+          visionDiagramDescription = typeof vr.diagramDescription === 'string' ? vr.diagramDescription : null;
           visionStudentAnswers = Array.isArray(vr.studentAnswers) ? vr.studentAnswers : null;
-          visionQuestions = Array.isArray(vr.questions) ? vr.questions : null;
+          visionQuestions = Array.isArray(vr.questions) ? (vr.questions as Array<{ questionText?: unknown; options?: unknown; studentAnswer?: unknown }>).map((q) => ({
+          questionNo: typeof (q as { questionNo?: unknown }).questionNo === 'number' ? (q as { questionNo: number }).questionNo : undefined,
+          questionText: typeof q.questionText === 'string' ? q.questionText : '',
+          options: safeOptions(q.options),
+          studentAnswer: typeof q.studentAnswer === 'string' ? q.studentAnswer : null,
+        })) : null;
           visionConfidence = typeof vr.confidence === 'number' ? vr.confidence : null;
           recognitionWarnings = Array.isArray(vr.recognitionWarnings) ? vr.recognitionWarnings : null;
         } catch { /* 忽略 */ }
@@ -183,8 +199,10 @@ export default function MistakeDetailScreen() {
         analysis,
         visionText,
         visionOptions,
-        visionStudentAnswer,
+                visionStudentAnswer,
         visionStudentWork,
+        visionDiagramType,
+        visionDiagramDescription,
         visionStudentAnswers,
         visionQuestions,
         visionConfidence,
@@ -241,11 +259,12 @@ export default function MistakeDetailScreen() {
         ?? (analysisResult as Record<string, unknown> | undefined)?.difficultyLabel;
       const difficultyNum = typeof difficultyRaw === 'number' ? difficultyRaw : typeof difficultyRaw === 'string' ? Number(difficultyRaw) : Number.NaN;
       const difficulty = Number.isFinite(difficultyNum) ? Math.min(1, Math.max(0, difficultyNum)) : 0;
-      console.log('[DifficultyDebug]', JSON.stringify({
+            console.log('[DifficultyDebug]', JSON.stringify({
         hasDifficulty: difficultyRaw !== undefined && difficultyRaw !== null,
         difficultyValue: difficultyRaw ?? null,
         availableKeys: analysisResult ? Object.keys(analysisResult) : [],
       }));
+      console.log('[Repository Save] difficulty =', difficulty);
       await wqRepo.updateAnalysis(questionId, {
         status: 'completed',
         // Vision 字段
@@ -263,6 +282,14 @@ export default function MistakeDetailScreen() {
         knowledge_points: JSON.stringify((analysisResult as { knowledgePoints?: string[] } | undefined)?.knowledgePoints ?? []),
         error_reason: (analysisResult as { errorReason?: string } | undefined)?.errorReason ?? '',
         difficulty,
+        userAnswer: typeof (visionResult as { studentAnswer?: unknown } | undefined)?.studentAnswer === 'string'
+          ? (visionResult as { studentAnswer: string }).studentAnswer
+          : '',
+        correctAnswer: typeof (visionResult as { correctAnswer?: unknown; answer?: unknown } | undefined)?.correctAnswer === 'string'
+          ? (visionResult as { correctAnswer: string }).correctAnswer
+          : typeof (visionResult as { answer?: unknown } | undefined)?.answer === 'string'
+            ? (visionResult as { answer: string }).answer
+            : '',
       });
     },
     [questionId],
@@ -316,11 +343,17 @@ export default function MistakeDetailScreen() {
         setAnalyzing(false);
         return;
       }
-      let parsedVision: Record<string, unknown>;
+            let parsedVision: Record<string, unknown>;
       try {
         parsedVision = parseProviderJson(localResult.content) as Record<string, unknown>;
-      } catch {
-        Alert.alert('分析失败', 'AI Provider 返回结果无法解析');
+      } catch (err) {
+        console.log('[VisionParseError]', JSON.stringify({
+          contentType: typeof localResult.content,
+          contentLength: typeof localResult.content === 'string' ? localResult.content.length : undefined,
+          preview: typeof localResult.content === 'string' ? localResult.content.slice(0, 300) : undefined,
+          reason: err instanceof Error ? err.message : String(err),
+        }));
+        Alert.alert('分析失败', `Vision 解析失败：${err instanceof Error ? err.message : 'AI Provider 返回结果无法解析'}`);
         setAnalyzing(false);
         return;
       }
@@ -357,7 +390,7 @@ export default function MistakeDetailScreen() {
         setAnalyzing(false);
         return;
       }
-      const result = {
+            const result = {
         success: true,
         data: {
           visionResult: parsedVision,
@@ -378,10 +411,17 @@ export default function MistakeDetailScreen() {
           return;
         }
 
+        const subjectName = subjectNameOf(data.subjectId as never) ?? '';
+        const analysis = await analyzeReview(parsedVision as Record<string, unknown>, subjectName);
+        if (!analysis.success || !analysis.data?.analysisResult) {
+          Alert.alert('分析失败', analysis.error?.message ?? 'AI 分析失败，请重试');
+          return;
+        }
+
         await persistAnalysis(
-          result.data?.visionResult as Record<string, unknown> | undefined,
-          result.data?.analysisResult as Record<string, unknown> | undefined,
-          result.data?.visionModel,
+          analysis.data.visionResult as Record<string, unknown> | undefined,
+          analysis.data.analysisResult as Record<string, unknown> | undefined,
+          localResult.model,
         );
         await refreshProfile();
         Alert.alert('分析完成', '图片识别与 AI 分析结果已更新');
@@ -542,10 +582,21 @@ export default function MistakeDetailScreen() {
               </View>
             ) : null}
 
-            <View style={styles.field}>
+                        <View style={styles.field}>
               <Text style={styles.label}>题目文本</Text>
               <MathTextRenderer style={styles.value}>{data.visionText}</MathTextRenderer>
             </View>
+
+            {data.visionDiagramType && data.visionDiagramType !== 'none' ? (
+              <View style={styles.field}>
+                <Text style={styles.label}>图示</Text>
+                {data.visionDiagramDescription ? (
+                  <Text style={styles.value}>{data.visionDiagramDescription}</Text>
+                ) : (
+                  <Text style={styles.value}>{data.visionDiagramType}</Text>
+                )}
+              </View>
+            ) : null}
 
             {data.visionOptions && data.visionOptions.length > 0 ? (
               <View style={styles.field}>

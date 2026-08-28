@@ -7,7 +7,7 @@ import { createAIProviderClient } from './providers/factory';
 import type { ModelInfo, ProviderConfig } from './providers/types';
 import { parseProviderJson } from './parseJson';
 
-export const LOCAL_VISION_PROMPT = `你是高中错题识别助手。只输出最终 JSON，不要思考/解释/Markdown。原样提取题目，禁止翻译、总结、改写。保留选项 A/B/C/D、数学公式、填空下划线。题型判断：数学选择题/填空题/解答题，日语语法选择/阅读理解/完形填空，英语阅读/完形。JSON 字段：questionText、options、studentAnswer、studentWork、correctAnswer、questionType、subject、confidence、difficulty。字段缺失时填空字符串或空数组，不要失败。subject 无法判断返回"未知"。`;
+export const LOCAL_VISION_PROMPT = `你是高中错题识别助手。只输出最终 JSON，不要思考/解释/Markdown。原样提取题目，禁止翻译、总结、改写。保留选项 A/B/C/D、数学公式、填空下划线。studentAnswer 必须严格来自图片中学生实际作答内容；如果图片中看不到学生作答，返回空字符串，禁止根据正确答案或题目推理猜测。correctAnswer 是题目本身的参考答案/标准答案，与 studentAnswer 必须独立。如果题目包含图示/地图/图表：questionText 只包含题干正文；diagramType 取 none/map/chart/table/diagram/image；diagramDescription 单独描述图示关键信息，禁止把 diagramDescription 复制进 questionText 或重复题干。普通无图题 diagramType=none, diagramDescription=""。JSON 字段：questionText、diagramType、diagramDescription、options、studentAnswer、studentWork、correctAnswer、questionType、subject、confidence、difficulty。字段缺失时填空字符串或空数组，不要失败。subject 无法判断返回"未知"。`;
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
@@ -63,7 +63,14 @@ export async function analyzeImageWithProvider(
   maxTokens?: number,
 ) {
   const client = createAIProviderClient(config);
-  return client.analyzeImage(imageBase64, mimeType, prompt, maxTokens);
+  let result = await client.analyzeImage(imageBase64, mimeType, prompt, maxTokens);
+  // 结构判断：无最终 content 才 retry，不依赖错误文案
+  const strongerPrompt = `${prompt}\n\nReturn ONLY one valid JSON object matching the required schema. Do not provide reasoning, analysis, markdown, comments, or any other text outside the JSON object.`;
+  const retries = 2;
+  for (let i = 0; i < retries && !result.success && !result.content; i++) {
+    result = await client.analyzeImage(imageBase64, mimeType, strongerPrompt, maxTokens);
+  }
+  return result;
 }
 
 export async function analyzeReviewWithProvider(
@@ -72,7 +79,7 @@ export async function analyzeReviewWithProvider(
   subjectName: string,
 ) {
   const client = createAIProviderClient(config);
-  const prompt = `请根据以下人工确认后的错题识别结果进行 AI 分析，返回 JSON。必须包含 difficulty（0-1 数字，根据题目真实难度评估，不允许固定值）和 difficultyLabel（基础/中等/困难）。JSON：\n${JSON.stringify(reviewedVisionResult)}\n科目：${subjectName}`;
+    const prompt = `请根据以下人工确认后的错题识别结果进行 AI 分析，返回 JSON。必须包含 difficulty（0-1 数字）、difficultyLabel（基础/中等/困难）和 hint（一句简短提示，不等同于完整答案；无法可靠生成时返回空字符串）。JSON：\n${JSON.stringify(reviewedVisionResult)}\n科目：${subjectName}`;
   const model = config.models[0];
   if (!model) return { success: false, error: '当前 Provider 没有可用模型' };
   const requestChat = async () => {

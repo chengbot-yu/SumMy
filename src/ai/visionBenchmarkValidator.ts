@@ -29,6 +29,9 @@ export const VISION_BENCHMARK_IMAGE_TYPES = ['normal', 'chart', 'map', 'contour_
 
 export interface VisionRecognitionOutput {
   questionText?: unknown;
+  diagramType?: unknown;
+  diagramDescription?: unknown;
+  hint?: unknown;
   options?: unknown;
   studentAnswer?: unknown;
   studentWork?: unknown;
@@ -49,6 +52,15 @@ export interface VisionValidationResult {
 export function validateVisionRecognitionOutput(input: unknown): VisionValidationResult {
   const errors: string[] = [];
 
+  // 安全顶层归一化：仅允许“单元素对象数组”解包为对象
+  if (Array.isArray(input)
+    && input.length === 1
+    && input[0] !== null
+    && typeof input[0] === 'object'
+    && !Array.isArray(input[0])) {
+    input = input[0];
+  }
+
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return { valid: false, errors: ['JSON 必须是对象'], normalized: {} };
   }
@@ -56,7 +68,7 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
   const raw = input as VisionRecognitionOutput;
   const normalized: Record<string, unknown> = { ...raw };
 
-  // questionText
+    // questionText
   if (typeof raw.questionText !== 'string' || raw.questionText.trim().length === 0) {
     errors.push('questionText 为空');
     normalized.questionText = '';
@@ -66,6 +78,19 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
   } else {
     normalized.questionText = raw.questionText.trim();
   }
+
+  // 图示字段：安全默认 + 枚举校验
+  const DIAGRAM_TYPES = ['none', 'map', 'chart', 'table', 'diagram', 'image'];
+  if (raw.diagramType === undefined || raw.diagramType === null || raw.diagramType === '') {
+    normalized.diagramType = 'none';
+  } else if (typeof raw.diagramType !== 'string' || !DIAGRAM_TYPES.includes(raw.diagramType)) {
+    errors.push('diagramType 非法');
+    normalized.diagramType = 'none';
+  } else {
+    normalized.diagramType = raw.diagramType;
+  }
+  normalized.diagramDescription = typeof raw.diagramDescription === 'string' ? raw.diagramDescription.trim() : '';
+  normalized.hint = typeof raw.hint === 'string' ? raw.hint.trim() : '';
 
   // options：数组 / "A.xxx B.xxx" 字符串统一为 string[]
   let options: string[] = [];
@@ -92,17 +117,28 @@ export function validateVisionRecognitionOutput(input: unknown): VisionValidatio
     normalized.answer = typeof raw.answer === 'string' ? raw.answer : JSON.stringify(raw.answer);
   }
 
-  // confidence：数字 / "0.95" 字符串统一为 number
+  // confidence：number / "0.8" / "80%" 统一为 0~1 number
   if (raw.confidence === undefined || raw.confidence === null) {
     normalized.confidence = 0;
   } else {
-    const num = typeof raw.confidence === 'number' ? raw.confidence : typeof raw.confidence === 'string' ? Number(raw.confidence) : Number.NaN;
+    let num = Number.NaN;
+    if (typeof raw.confidence === 'number') {
+      num = raw.confidence;
+    } else if (typeof raw.confidence === 'string') {
+      const s = raw.confidence.replace(/[\u00A0\u2003\u2009]/g, ' ').trim();
+      const percentMatch = s.match(/^([+-]?\d+(?:\.\d+)?)\s*[%％]$/);
+      if (percentMatch) {
+        num = Number(percentMatch[1]) / 100;
+      } else {
+        num = Number(s);
+      }
+    }
     if (!Number.isFinite(num)) {
       errors.push('confidence 必须是数字');
       normalized.confidence = 0;
     } else if (num < 0 || num > 1) {
       errors.push('confidence 超出 0-1 范围');
-      normalized.confidence = Math.min(1, Math.max(0, num));
+      normalized.confidence = 0;
     } else {
       normalized.confidence = num;
     }

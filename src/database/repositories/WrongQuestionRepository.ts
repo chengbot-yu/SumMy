@@ -250,6 +250,8 @@ export class WrongQuestionRepository {
       knowledge_points?: string;
       error_reason?: string;
       difficulty?: number;
+      userAnswer?: string;
+      correctAnswer?: string;
     },
   ): Promise<void> {
     const sets: string[] = [];
@@ -260,11 +262,16 @@ export class WrongQuestionRepository {
       'extracted_text', 'vision_result', 'ocr_confidence',
       'analysis_status', 'analysis_provider', 'analysis_model',
       'analysis_result', 'knowledge_points', 'error_reason', 'difficulty',
+      'userAnswer', 'correctAnswer',
     ] as const;
 
+    const columnMap: Record<string, string> = {
+      userAnswer: 'user_answer',
+      correctAnswer: 'correct_answer',
+    };
     for (const field of allowedFields) {
       if (data[field] !== undefined) {
-        sets.push(`${field} = ?`);
+        sets.push(`${columnMap[field] ?? field} = ?`);
         values.push(data[field] as string | number);
       }
     }

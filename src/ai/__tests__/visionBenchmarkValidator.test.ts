@@ -42,4 +42,40 @@ describe('validateVisionRecognitionOutput', () => {
     expect(result.valid).toBe(false);
     expect(result.errors).toContain('confidence 超出 0-1 范围');
   });
+
+  it('single-element object array unwraps to object', () => {
+    const result = validateVisionRecognitionOutput([{
+      questionText: '这是一道历史题',
+      confidence: '95%',
+    }]);
+    expect(result.valid).toBe(true);
+    expect(result.normalized.confidence).toBe(0.95);
+  });
+
+  it('empty array fails', () => {
+    const result = validateVisionRecognitionOutput([]);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('JSON 必须是对象');
+  });
+
+  it('multi-element array fails', () => {
+    const result = validateVisionRecognitionOutput([
+      { questionText: 'a' },
+      { questionText: 'b' },
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('JSON 必须是对象');
+  });
+
+  it('string array fails', () => {
+    const result = validateVisionRecognitionOutput(['test']);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('JSON 必须是对象');
+  });
+
+  it('nested array fails', () => {
+    const result = validateVisionRecognitionOutput([[{ questionText: 'a' }]]);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('JSON 必须是对象');
+  });
 });

@@ -15,6 +15,7 @@ import {
   MistakeSelectionRepository,
   extractQuestionMaterial,
   safeParseJson,
+  safeOptions,
 } from '../repositories/MistakeSelectionRepository';
 import type { PaperRow, PaperQuestionRow, WrongQuestionRow } from '../types';
 
@@ -276,5 +277,28 @@ describe('MistakeSelectionRepository —— 错题素材读取', () => {
     expect(safeParseJson('')).toBeNull();
     expect(safeParseJson('bad{{')).toBeNull();
     expect(safeParseJson(JSON.stringify({ a: 1 }))).toEqual({ a: 1 });
+  });
+
+  test('safeOptions 兼容 string[] 与字符串选项', () => {
+    expect(safeOptions(['A. 甲', 'B. 乙'])).toEqual([
+      { label: 'A', text: '甲' },
+      { label: 'B', text: '乙' },
+    ]);
+    expect(safeOptions('A. 甲\nB. 乙')).toEqual([
+      { label: 'A', text: '甲' },
+      { label: 'B', text: '乙' },
+    ]);
+  });
+
+  test('studentAnswer 与 correctAnswer 独立保留', () => {
+    const row = makeWrongRow({
+      vision_result: JSON.stringify({
+        questionText: '题干', options: [], studentAnswer: 'B', correctAnswer: 'C', questionType: 'choice',
+      }),
+    });
+    const material = extractQuestionMaterial(row);
+    // material 当前不暴露 studentAnswer，但 correctAnswer 必须来自 correctAnswer 而不是 studentAnswer
+    expect(material.correctAnswer).toBe('C');
+    expect(material.correctAnswer).not.toBe('B');
   });
 });

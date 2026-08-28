@@ -48,8 +48,8 @@ export const PREPROCESS_CONFIG = {
 
 /** AI 发送副本专用压缩配置：不改变本地保存图。 */
 export const AI_VISION_COMPRESS_CONFIG = {
-  maxWidth: 512,
-  quality: 0.75,
+  maxWidth: 1024,
+  quality: 0.85,
   format: SaveFormat.JPEG,
 } as const;
 

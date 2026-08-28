@@ -31,6 +31,23 @@ export function parseProviderJson(content: string): unknown {
   const arrayMatch = trimmed.match(/\[[\s\S]*\]/);
   if (arrayMatch) candidates.push(arrayMatch[0].trim());
 
+  // 4. 兼容 reasoning/analysis + final JSON：从后向前提取平衡的 JSON 对象
+  const startIndices = [...trimmed.matchAll(/\{/g)].map((m) => m.index!).reverse();
+  for (const start of startIndices) {
+    let depth = 0;
+    for (let i = start; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          candidates.push(trimmed.slice(start, i + 1).trim());
+          break;
+        }
+      }
+    }
+  }
+
   let lastError = '';
   for (const candidate of candidates) {
     try {

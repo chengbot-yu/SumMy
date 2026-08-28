@@ -203,8 +203,13 @@ export async function analyzeReview(
     let analysisResult: Record<string, unknown>;
     try {
       analysisResult = parseProviderJson(local.content) as Record<string, unknown>;
-    } catch {
-      return { success: false, error: { code: 'INVALID_RESPONSE', message: 'AI Provider 返回结果无法解析' } };
+    } catch (err) {
+      console.log('[AnalysisParseError]', JSON.stringify({
+        contentLength: local.content?.length ?? 0,
+        preview: local.content?.slice(0, 300),
+        reason: err instanceof Error ? err.message : String(err),
+      }));
+      return { success: false, error: { code: 'INVALID_RESPONSE', message: `Analysis 解析失败：${err instanceof Error ? err.message : 'AI Provider 返回结果无法解析'}` } };
     }
     console.log('[AnalysisAI] difficulty debug', JSON.stringify({
       hasDifficulty: analysisResult.difficulty !== undefined || analysisResult.difficultyScore !== undefined || analysisResult.difficulty_level !== undefined,
